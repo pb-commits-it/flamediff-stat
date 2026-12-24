@@ -111,7 +111,7 @@ fn mixed_events_are_rejected_unless_one_is_selected() {
 
 #[test]
 fn non_sample_records_are_counted_and_skipped() {
-    let text = "PERF_RECORD_LOST 12 lost events\n\na 1 [000] 0.999999: PERF_RECORD_LOST lost 12\n\na 1 1.000001: 10 cycles: \n\t 10 f (/a)\n";
+    let text = "a 1 [000] 0.999998: PERF_RECORD_COMM: a:1/1\n\na 1 [000] 0.999999: PERF_RECORD_LOST lost 12\n\na 1 1.000001: 10 cycles: \n\t 10 f (/a)\n";
     let (p, _) = parse_with(text.as_bytes(), Some(Format::PerfScript), &opts()).unwrap();
     assert_eq!(p.meta.skipped_records, 2);
     assert_eq!(p.meta.records, 1);
@@ -317,4 +317,16 @@ fn record_like_commands_without_time_or_event_fields_stay_samples() {
     // without call chains
     let text = "PERF_RECORD_APP 1\n\nworkload 1\n";
     assert_eq!(folded(text), "PERF_RECORD_APP 1\nworkload 1\n");
+}
+
+#[test]
+fn headers_with_cpu_or_spaces_are_samples_even_when_named_like_records() {
+    let text = "workload 2 [000]\n\nPERF_RECORD_APP 1 [000]\n\nmy PERF_RECORD_LOST tool 3 [001]\n";
+    let o = with_perf(PerfOptions {
+        comm_root: true,
+        ..PerfOptions::default()
+    });
+    let (p, _) = parse_with(text.as_bytes(), Some(Format::PerfScript), &o).unwrap();
+    assert_eq!(p.meta.records, 3);
+    assert_eq!(p.meta.skipped_records, 0);
 }

@@ -304,15 +304,16 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
         json_num(o.ci_level),
         o.seed
     );
-    // Preflight the escaped size of everything input-derived in the metadata, so oversized run
-    // names or warnings fail before they are escaped, collected and joined.
+    // Preflight a lower bound of the metadata size (the escaped input-derived strings alone), so
+    // oversized run names or warnings fail before they are escaped, collected and joined, while a
+    // report that fits is never refused.
     let meta_need: usize = json_len(&cmp.unit)
         + cmp
             .inputs
             .iter()
-            .map(|m| json_len(&m.source) + 160)
+            .map(|m| json_len(&m.source))
             .sum::<usize>()
-        + cmp.warnings.iter().map(|w| json_len(w) + 2).sum::<usize>();
+        + cmp.warnings.iter().map(|w| json_len(w)).sum::<usize>();
     over_budget(out.len() + meta_need, cmp)?;
     let _ = writeln!(out, "  \"unit\": {},", json_str(&cmp.unit));
     let run = |m: &crate::ProfileMeta| {

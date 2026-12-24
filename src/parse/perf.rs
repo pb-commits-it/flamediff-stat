@@ -139,21 +139,14 @@ fn is_side_band(line: &str) -> bool {
                         .all(|b| b.is_ascii_uppercase() || b == b'_' || b.is_ascii_digit())
             })
     };
-    // With a time field, only the token right after `time:` identifies a record (a command may
-    // be named anything). Without one, a line that starts with a record type and has no `event:`
-    // token is the bare record form.
+    // Only the token right after `time:` identifies a record; a command may be named anything.
+    // Without a time field records cannot be told from sample headers, so captures that include
+    // side-band records need the time field (it is in perf's default field set).
     let toks: Vec<&str> = line.split_ascii_whitespace().take(64).collect();
-    match toks.iter().position(|t| is_time_token(t)) {
-        Some(i) => toks.get(i + 1).is_some_and(|t| is_record(t)),
-        // `PERF_RECORD_LOST 12 lost events`: a record type, then at least two more fields and no
-        // event token. (`PERF_RECORD_APP 1` is a command and a tid; the caller also treats a
-        // candidate followed by frame lines as a sample.)
-        None => {
-            toks.len() >= 3
-                && toks.first().is_some_and(|t| is_record(t))
-                && !toks[1..].iter().any(|t| is_event_token(t))
-        }
-    }
+    toks.iter()
+        .position(|t| is_time_token(t))
+        .and_then(|i| toks.get(i + 1))
+        .is_some_and(|t| is_record(t))
 }
 
 struct FrameLine<'a> {
@@ -307,8 +300,7 @@ pub(crate) fn parse(
         Ok(())
     };
 
-    let all_lines: Vec<&str> = text.split('\n').collect();
-    for (idx, raw) in all_lines.iter().copied().enumerate() {
+    for (idx, raw) in text.split('\n').enumerate() {
         let line_no = idx as u64 + 1;
         let line = raw.strip_suffix('\r').unwrap_or(raw);
         let trimmed = line.trim();
@@ -395,14 +387,7 @@ pub(crate) fn parse(
         }
         // Side-band records (`PERF_RECORD_LOST`, `PERF_RECORD_COMM`, ... as printed by
         // `--show-lost-events` / `--show-task-events`) may be preceded by comm, tid and time.
-        // A record-like line followed by frame lines is a sample header after all.
-        let followed_by_frames = || {
-            all_lines[idx + 1..]
-                .iter()
-                .find(|l| !l.trim().is_empty())
-                .is_some_and(|l| l.starts_with([' ', '\t']))
-        };
-        if trimmed.starts_with('#') || (is_side_band(trimmed) && !followed_by_frames()) {
+        if trimmed.starts_with('#') || is_side_band(trimmed) {
             profile.meta.skipped_records += 1;
             continue;
         }

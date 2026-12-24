@@ -183,6 +183,8 @@ and empty profiles are rejected.
   them; `--keep-hashes` keeps them apart (v0 mangling keeps generics in the name).
 - A package-level Go function literally named `cold`, profiled through `perf` rather than pprof,
   is shown under its package name; use `--keep-suffixes`.
+- `perf script` side-band records (`--show-lost-events`, `--show-task-events`) are recognized by
+  the record type after the `time:` field; keep the time field in such captures.
 - Resource bounds (`--max-input-bytes`, `--max-decompressed-bytes`, `--max-stack-depth`,
   `--max-unique-frames`, `--max-tree-nodes`, `--max-runs-per-side`, `--max-bootstrap-work`) turn
   hostile or accidental inputs into an error with exit code 2.
