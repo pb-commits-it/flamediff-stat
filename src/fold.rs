@@ -9,13 +9,15 @@ use crate::profile::{FrameTable, Profile};
 ///
 /// Folded text cannot carry `;` inside a frame name (it is the separator) or control
 /// characters, which perf and pprof names may contain (Go generic shapes hold `;`). They are
-/// written as `⁏` (U+204F) and as the matching Control Pictures character (U+2400 to U+2421).
+/// written as `⁏` (U+204F) and as the matching Control Pictures character (U+2400 to U+2421),
+/// and the output then starts with [`ESCAPE_HEADER`].
 /// To keep that encoding one-to-one, a name that already contains one of those characters, or a
 /// C1 control character, is rejected with [`crate::Error::Input`].
 pub fn to_folded(profile: &Profile, table: &FrameTable) -> Result<String, crate::Error> {
     let mut encoded: std::collections::HashMap<crate::FrameId, String> =
         std::collections::HashMap::new();
     let mut lines: Vec<(String, f64)> = Vec::with_capacity(profile.stacks.len());
+    let mut escaped = false;
     for (frames, w) in &profile.stacks {
         if *w <= 0.0 {
             continue;
@@ -28,7 +30,9 @@ pub fn to_folded(profile: &Profile, table: &FrameTable) -> Result<String, crate:
             if let Some(e) = encoded.get(f) {
                 s.push_str(e);
             } else {
-                let e = encode_frame(table.name(*f))?;
+                let name = table.name(*f);
+                let e = encode_frame(name)?;
+                escaped |= e != name;
                 s.push_str(&e);
                 encoded.insert(*f, e);
             }
@@ -37,11 +41,20 @@ pub fn to_folded(profile: &Profile, table: &FrameTable) -> Result<String, crate:
     }
     lines.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = String::new();
+    if escaped {
+        out.push_str(ESCAPE_HEADER);
+        out.push('\n');
+    }
     for (s, w) in lines {
         let _ = writeln!(out, "{s} {}", format_weight(w));
     }
     Ok(out)
 }
+
+/// First line of folded output whose frame names needed escaping. Only files that start with it
+/// have their escapes decoded, so ordinary folded files keep `⁏` and Control Pictures literally.
+pub const ESCAPE_HEADER: &str =
+    "# flamediff-stat folded v1: U+204F is ';', U+2400-U+2421 are control characters";
 
 /// Inverse of the escaping in [`to_folded`].
 pub fn decode_frame(name: &str) -> std::borrow::Cow<'_, str> {

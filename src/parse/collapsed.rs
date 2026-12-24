@@ -4,8 +4,9 @@
 //! whitespace-separated token and must be a plain non-negative decimal (`12`, `0.5`; no sign,
 //! exponent, `nan` or `inf`) no larger than 2^53. Frames may contain spaces but not be empty.
 //! `#` comment lines and blank lines are skipped, `\r\n` is accepted, duplicate stacks are summed.
-//! `⁏` (U+204F) and Control Pictures (U+2400 to U+2421) are read back as `;` and control
-//! characters, the escapes `flamediff-stat fold` writes, so folded output round-trips.
+//! In files that start with [`crate::fold::ESCAPE_HEADER`] (written by `flamediff-stat fold`
+//! when a name needed escaping), `⁏` (U+204F) and Control Pictures (U+2400 to U+2421) are read
+//! back as `;` and control characters, so folded output round-trips; elsewhere they are literal.
 //! A line with an empty stack (` 3`, written by py-spy for samples outside Python code) counts as
 //! one `[unknown]` frame.
 
@@ -24,6 +25,7 @@ pub(crate) fn parse(
     let mut profile = Profile::new(source, Format::Collapsed, unit, bytes);
     let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
     let mut frames = Vec::new();
+    let escaped = bytes.starts_with(crate::fold::ESCAPE_HEADER.as_bytes());
     for (idx, raw_line) in bytes.split(|&b| b == b'\n').enumerate() {
         let line_no = idx as u64 + 1;
         let raw_line = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
@@ -57,7 +59,11 @@ pub(crate) fn parse(
                     opts.limits.max_stack_depth as u64,
                 ));
             }
-            frames.push(table.intern_raw(source, &crate::fold::decode_frame(frame))?);
+            if escaped {
+                frames.push(table.intern_raw(source, &crate::fold::decode_frame(frame))?);
+            } else {
+                frames.push(table.intern_raw(source, frame)?);
+            }
         }
         profile.add(&frames, weight, Some(unknown), Some(line_no))?;
     }

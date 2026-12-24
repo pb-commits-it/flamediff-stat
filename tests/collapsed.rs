@@ -176,7 +176,13 @@ fn fold_escapes_separators_and_control_characters_from_other_formats() {
     let f = table.intern_raw("t", "a;b\u{1b}[31m").unwrap();
     let p = Profile::from_stacks("x", Format::Pprof, "samples", &[(vec![f], 2.0)]).unwrap();
     let out = flamediff_stat::fold::to_folded(&p, &table).unwrap();
-    assert_eq!(out, "a\u{204F}b\u{241B}[31m 2\n");
+    assert_eq!(
+        out,
+        format!(
+            "{}\na\u{204F}b\u{241B}[31m 2\n",
+            flamediff_stat::fold::ESCAPE_HEADER
+        )
+    );
     assert!(!out.contains('\u{1b}'));
     // folding the output again is stable
     let mut t2 = FrameTable::new(NormalizeOptions::none());
@@ -231,4 +237,11 @@ fn hostile_bracket_runs_normalize_in_linear_time() {
     let chain = format!("f{}", ".cold".repeat(10_000));
     let _ = flamediff_stat::normalize::normalize_symbol(&chain, &NormalizeOptions::default());
     assert!(t.elapsed().as_secs_f64() < 2.0, "{:?}", t.elapsed());
+}
+
+#[test]
+fn ordinary_folded_files_keep_escape_characters_literally() {
+    let (p, t) = parse("main;a\u{204F}b 3\n").unwrap();
+    let id = t.lookup("a\u{204F}b").expect("literal name kept");
+    assert!(p.stacks.keys().any(|k| k.contains(&id)));
 }

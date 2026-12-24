@@ -372,6 +372,7 @@ fn real_go_profile_matches_go_tool_pprof_traces() {
     let got: std::collections::BTreeMap<String, f64> = flamediff_stat::fold::to_folded(&p, &table)
         .unwrap()
         .lines()
+        .filter(|l| !l.starts_with('#'))
         .map(|l| {
             let (s, w) = l.rsplit_once(' ').unwrap();
             // fold writes `;` inside names (Go generic shapes contain it) as U+204F

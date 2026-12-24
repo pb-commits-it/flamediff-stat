@@ -231,6 +231,12 @@ fn validate(base: &[Profile], cand: &[Profile], limits: &Limits) -> Result<Strin
         ));
     }
     let unit = base[0].meta.unit.clone();
+    if unit.len() > 256 {
+        return Err(Error::Input(format!(
+            "unit name is {} bytes long; at most 256 are accepted",
+            unit.len()
+        )));
+    }
     let mut seen: HashSet<u64> = HashSet::new();
     for p in base.iter().chain(cand) {
         if p.meta.unit != unit {

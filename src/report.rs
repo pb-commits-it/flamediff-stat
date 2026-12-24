@@ -346,6 +346,8 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
     );
     let warnings: Vec<String> = cmp.warnings.iter().map(|w| json_str(w)).collect();
     let _ = writeln!(out, "  \"warnings\": [{}],", warnings.join(", "));
+    // Metadata is bounded by the inputs (run names, a unit of at most 256 bytes); check it too.
+    over_budget(out.len(), cmp)?;
     out.push_str("  \"paths\": [");
     let mut first = true;
     for node in cmp.tree.preorder() {

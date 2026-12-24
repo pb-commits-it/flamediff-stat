@@ -139,12 +139,17 @@ fn is_side_band(line: &str) -> bool {
                         .all(|b| b.is_ascii_uppercase() || b == b'_' || b.is_ascii_digit())
             })
     };
-    // Only the position right after `time:` identifies a record; a command may be named anything.
-    let toks: Vec<&str> = line.split_ascii_whitespace().take(16).collect();
-    toks.iter()
-        .position(|t| is_time_token(t))
-        .and_then(|i| toks.get(i + 1))
-        .is_some_and(|t| is_record(t))
+    // With a time field, only the token right after `time:` identifies a record (a command may
+    // be named anything). Without one, a line that starts with a record type and has no `event:`
+    // token is the bare record form.
+    let toks: Vec<&str> = line.split_ascii_whitespace().take(64).collect();
+    match toks.iter().position(|t| is_time_token(t)) {
+        Some(i) => toks.get(i + 1).is_some_and(|t| is_record(t)),
+        None => {
+            toks.first().is_some_and(|t| is_record(t))
+                && !toks[1..].iter().any(|t| is_event_token(t))
+        }
+    }
 }
 
 struct FrameLine<'a> {

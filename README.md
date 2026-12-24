@@ -61,7 +61,9 @@ Regressions: 1 origin(s), 12 caller path(s); change = Hodges-Lehmann shift in % 
 
 `flamediff-stat aa -r runs/*` splits one set of runs in half many times and counts flagged paths
 (each one is a false positive): a quick check of how noisy a benchmark is.
-`flamediff-stat fold` prints normalized, canonical folded stacks.
+`flamediff-stat fold` prints normalized, canonical folded stacks; frame names holding `;` or
+control characters (Go generic shapes, some C++ names) are escaped one-to-one and such output
+starts with a `# flamediff-stat folded v1` header that tells the reader to decode them.
 
 ## How it decides
 
