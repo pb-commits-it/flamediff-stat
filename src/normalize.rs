@@ -69,9 +69,12 @@ const MAX_DEMANGLE_INPUT: usize = 4096;
 /// Longest demangled output accepted; longer output falls back to the mangled name.
 const MAX_DEMANGLE_OUTPUT: usize = 65_536;
 
+/// Names longer than this are used verbatim (no real symbol is this long).
+pub const MAX_NORMALIZE_LEN: usize = 64 * 1024;
+
 /// Normalize one frame name.
 pub fn normalize_symbol<'a>(raw: &'a str, opts: &NormalizeOptions) -> Cow<'a, str> {
-    if opts.is_none() {
+    if opts.is_none() || raw.len() > MAX_NORMALIZE_LEN {
         return Cow::Borrowed(raw);
     }
     let mut cur: Cow<'a, str> = Cow::Borrowed(raw);
@@ -197,7 +200,10 @@ fn has_cpp_params(s: &str) -> bool {
 
 fn strip_clone_brackets(s: &str) -> &str {
     let mut cur = s;
-    while cur.ends_with(']') {
+    for _ in 0..16 {
+        if !cur.ends_with(']') {
+            break;
+        }
         match cur.rfind(" [clone .") {
             Some(i) if !cur[i + 1..cur.len() - 1].contains(']') => cur = &cur[..i],
             _ => break,
@@ -225,11 +231,12 @@ fn is_native_base(base: &str) -> bool {
 
 fn strip_suffix_chain(s: &str) -> &str {
     let mut cur = s;
-    while let Some(next) = strip_one_suffix(cur) {
-        if next.is_empty() {
-            break;
+    // Real chains are short (`.constprop.0.isra.0.cold`); the cap keeps hostile names linear.
+    for _ in 0..16 {
+        match strip_one_suffix(cur) {
+            Some(next) if !next.is_empty() => cur = next,
+            _ => break,
         }
-        cur = next;
     }
     if cur.len() != s.len() && is_native_base(cur) {
         cur
@@ -253,35 +260,37 @@ fn strip_rust_hash(s: &str) -> &str {
     s
 }
 
-/// `mycrate[5c1c8e1b7a0f4d77]::foo` -> `mycrate::foo`.
+/// `mycrate[5c1c8e1b7a0f4d77]::foo` -> `mycrate::foo`. One pass; each `[` looks ahead at most
+/// 17 bytes, so the cost is linear in the length of the name.
 fn strip_crate_disambiguators(s: &str) -> String {
     if !s.contains('[') {
         return s.to_string();
     }
+    let b = s.as_bytes();
     let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(i) = rest.find('[') {
-        let after = &rest[i + 1..];
-        let mut skipped = false;
-        if let Some(j) = after.find(']') {
-            let inner = &after[..j];
-            let prev_ident = rest[..i]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_alphanumeric() || c == '_');
-            if prev_ident && inner.len() <= 16 && is_hex(inner) && after[j + 1..].starts_with("::")
+    let mut last = 0;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'[' && i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') {
+            let mut j = i + 1;
+            while j < b.len() && j - i <= 17 && b[j].is_ascii_hexdigit() {
+                j += 1;
+            }
+            if j > i + 1
+                && j - i <= 17
+                && j < b.len()
+                && b[j] == b']'
+                && s[j + 1..].starts_with("::")
             {
-                out.push_str(&rest[..i]);
-                rest = &after[j + 1..];
-                skipped = true;
+                out.push_str(&s[last..i]);
+                last = j + 1;
+                i = j + 1;
+                continue;
             }
         }
-        if !skipped {
-            out.push_str(&rest[..=i]);
-            rest = &rest[i + 1..];
-        }
+        i += 1;
     }
-    out.push_str(rest);
+    out.push_str(&s[last..]);
     out
 }
 

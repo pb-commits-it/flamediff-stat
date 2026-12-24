@@ -148,25 +148,31 @@ impl<'a> Reader<'a> {
 
     /// One value or a packed run of values for a repeated integer field.
     fn repeated(&mut self, wt: u8, out: &mut Vec<u64>, max_len: usize) -> Result<(), Error> {
+        let full = |source: &str| {
+            Error::limit(
+                source,
+                "repeated field length (--max-stack-depth)",
+                max_len as u64,
+            )
+        };
         match wt {
             0 => {
+                if out.len() >= max_len {
+                    return Err(full(self.source));
+                }
                 out.push(self.varint()?);
             }
             2 => {
                 let data = self.bytes()?;
                 let mut r = Reader::new(data, self.source);
                 while !r.done() {
+                    if out.len() >= max_len {
+                        return Err(full(self.source));
+                    }
                     out.push(r.varint()?);
                 }
             }
             _ => return Err(self.err("repeated integer with unexpected wire type")),
-        }
-        if out.len() > max_len {
-            return Err(Error::limit(
-                self.source,
-                "repeated field length (--max-stack-depth)",
-                max_len as u64,
-            ));
         }
         Ok(())
     }
@@ -383,6 +389,10 @@ pub(crate) fn parse(
             idx
         }
     };
+    for (t, u) in &sample_types {
+        string(*t)?;
+        string(*u)?;
+    }
     let (ty, unit) = sample_types[chosen];
     let unit_key = format!("pprof {}/{}", string(ty)?, string(unit)?);
 
@@ -397,11 +407,16 @@ pub(crate) fn parse(
         }
     }
     // Resolve each function to a frame id once.
+    // Intern in id order so frame ids (and everything derived from them) are deterministic.
+    let mut func_ids: Vec<u64> = functions.keys().copied().collect();
+    func_ids.sort_unstable();
     let mut func_frame: HashMap<u64, FrameId> = HashMap::with_capacity(functions.len());
-    for (&id, f) in &functions {
+    for id in func_ids {
+        let f = &functions[&id];
+        let system_name = string(f.system_name)?;
         let mut name = string(f.name)?;
         if name.is_empty() {
-            name = string(f.system_name)?;
+            name = system_name;
         }
         let fid = if name.is_empty() {
             unknown
@@ -446,14 +461,14 @@ pub(crate) fn parse(
                 ),
             ));
         }
-        let v = signed(s.values[chosen]);
-        if v < 0 {
+        if s.values.iter().any(|&v| signed(v) < 0) {
             return Err(Error::parse(
                 source,
                 None,
                 format!("sample {n} has a negative value"),
             ));
         }
+        let v = signed(s.values[chosen]);
         let w = v as f64;
         if w > crate::limits::MAX_EXACT_WEIGHT {
             return Err(Error::parse(source, None, "sample value exceeds 2^53"));

@@ -167,3 +167,34 @@ fn py_spy_output_starting_with_an_empty_stack_is_detected_as_folded() {
     let text = b" 1\n<module> (w.py:93);main (w.py:88) 4\n";
     assert_eq!(flamediff_stat::detect_format(text), Format::Collapsed);
 }
+
+#[test]
+fn fold_escapes_separators_and_control_characters_from_other_formats() {
+    let mut table = FrameTable::new(NormalizeOptions::none());
+    let f = table.intern_raw("t", "a;b\u{1b}[31m").unwrap();
+    let p = Profile::from_stacks("x", Format::Pprof, "samples", &[(vec![f], 2.0)]).unwrap();
+    let out = flamediff_stat::fold::to_folded(&p, &table);
+    assert_eq!(out, "a\\u{3b}b\\u{1b}[31m 2\n");
+    assert!(!out.contains('\u{1b}'));
+}
+
+#[test]
+fn merging_beyond_exact_range_is_an_error() {
+    let mut table = FrameTable::new(NormalizeOptions::none());
+    let f = table.intern_raw("t", "a").unwrap();
+    let big = 5_000_000_000_000_000.0;
+    let a = Profile::from_stacks("a", Format::Collapsed, "samples", &[(vec![f], big)]).unwrap();
+    let b = Profile::from_stacks("b", Format::Collapsed, "samples", &[(vec![f], big)]).unwrap();
+    assert!(flamediff_stat::fold::merge(&[a, b]).unwrap().is_err());
+}
+
+#[test]
+fn hostile_bracket_runs_normalize_in_linear_time() {
+    let name = format!("{}x", "a[".repeat(200_000));
+    let t = std::time::Instant::now();
+    let _ =
+        flamediff_stat::normalize::normalize_symbol(&name[..60_000], &NormalizeOptions::default());
+    let chain = format!("f{}", ".cold".repeat(10_000));
+    let _ = flamediff_stat::normalize::normalize_symbol(&chain, &NormalizeOptions::default());
+    assert!(t.elapsed().as_secs_f64() < 2.0, "{:?}", t.elapsed());
+}

@@ -447,11 +447,29 @@ impl Synth {
         .unwrap()
     }
 
-    /// Expected inclusive weight of a leaf (lognormal means included).
-    fn expected(&self, leaf: usize) -> f64 {
-        self.leaves[leaf].1
-            * (self.sigma_run * self.sigma_run / 2.0).exp()
-            * (self.sigma_path * self.sigma_path / 2.0).exp()
+    /// The leaf's weight in one run (same model as `run`, without building a profile).
+    fn leaf_weight(&self, rng: &mut Rng, leaf: usize, slow: f64) -> f64 {
+        let speed = (self.sigma_run * normal(rng)).exp();
+        let mut w = 0.0;
+        for (i, (_, lambda)) in self.leaves.iter().enumerate() {
+            let jitter = (self.sigma_path * normal(rng)).exp();
+            if i == leaf {
+                w = poisson(rng, lambda * speed * jitter * (1.0 + slow));
+            }
+        }
+        w
+    }
+
+    /// Population Hodges–Lehmann shift of the leaf (the estimand of the CI): the median of
+    /// candidate − baseline differences, from 3,000 x 3,000 simulated runs.
+    fn population_hl(&self, rng: &mut Rng, leaf: usize, slow: f64) -> f64 {
+        let b: Vec<f64> = (0..3000)
+            .map(|_| self.leaf_weight(rng, leaf, 0.0))
+            .collect();
+        let c: Vec<f64> = (0..3000)
+            .map(|_| self.leaf_weight(rng, leaf, slow))
+            .collect();
+        flamediff_stat::stats::hodges_lehmann(&b, &c)
     }
 }
 
@@ -478,7 +496,7 @@ fn synthetic(opts: &CompareOptions, experiments: u32) -> String {
         let (lo, hi) = clopper_pearson(with_flags, u64::from(experiments));
         // Mixed null: leaf 2 (about 9% of samples) is 10% slower in the candidate.
         let leaf = 2usize;
-        let truth = synth.expected(leaf) * 0.10;
+        let truth = synth.population_hl(&mut Rng::new(0x5eed_0003), leaf, 0.10);
         let (mut detected, mut covered, mut tested, mut false_disc, mut discoveries) =
             (0u64, 0u64, 0u64, 0u64, 0u64);
         for _ in 0..experiments {
@@ -523,7 +541,7 @@ fn synthetic(opts: &CompareOptions, experiments: u32) -> String {
             false_disc as f64 / discoveries as f64
         };
         parts.push(format!(
-            "{{\"runs_per_side\": {n}, \"experiments\": {experiments}, \"null_experiments_with_flags\": {with_flags}, \"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}], \"injected_leaf_share\": {}, \"injected_relative\": 0.1, \"power\": {}, \"false_discovery_proportion\": {}, \"ci_coverage\": {}, \"ci_nominal\": {}}}",
+            "{{\"runs_per_side\": {n}, \"experiments\": {experiments}, \"null_experiments_with_flags\": {with_flags}, \"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}], \"injected_leaf_share\": {}, \"injected_relative\": 0.1, \"power\": {}, \"false_discovery_proportion\": {}, \"ci_coverage\": {}, \"ci_nominal\": {}, \"ci_estimand\": \"population Hodges-Lehmann shift\", \"ci_truth\": {}}}",
             json_num(with_flags as f64 / f64::from(experiments)),
             json_num(lo),
             json_num(hi),
@@ -532,6 +550,7 @@ fn synthetic(opts: &CompareOptions, experiments: u32) -> String {
             json_num(fdp),
             json_num(if tested == 0 { f64::NAN } else { covered as f64 / tested as f64 }),
             json_num(opts.ci_level),
+            json_num(truth),
         ));
         eprintln!(
             "synthetic n={n}: null FWER {with_flags}/{experiments} (95% CI {lo:.4}-{hi:.4}); power {}/{experiments}; FDP {fdp:.4}; CI coverage {covered}/{tested}",

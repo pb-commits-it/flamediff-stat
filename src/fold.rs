@@ -16,7 +16,7 @@ pub fn to_folded(profile: &Profile, table: &FrameTable) -> String {
                 if i > 0 {
                     s.push(';');
                 }
-                s.push_str(table.name(*f));
+                push_frame(&mut s, table.name(*f));
             }
             (s, *w)
         })
@@ -29,6 +29,19 @@ pub fn to_folded(profile: &Profile, table: &FrameTable) -> String {
     out
 }
 
+/// Frame names from perf or pprof may hold characters folded text cannot carry: `;` (the frame
+/// separator) and control characters are written as `\u{..}` escapes, so the output is one
+/// record per line and safe to print to a terminal.
+fn push_frame(out: &mut String, name: &str) {
+    for c in name.chars() {
+        if c == ';' || c.is_control() {
+            out.push_str(&c.escape_unicode().to_string());
+        } else {
+            out.push(c);
+        }
+    }
+}
+
 /// Integers print without a fraction; other values use the shortest exact representation.
 pub fn format_weight(w: f64) -> String {
     if w.fract() == 0.0 && w.abs() < 9_007_199_254_740_992.0 {
@@ -38,11 +51,17 @@ pub fn format_weight(w: f64) -> String {
     }
 }
 
-/// Sum several profiles into one (same frame table).
-pub fn merge(profiles: &[Profile]) -> Option<Profile> {
+/// Sum several profiles into one (same frame table). `None` for no input; an error when the
+/// sum would exceed 2^53.
+pub fn merge(profiles: &[Profile]) -> Option<Result<Profile, crate::Error>> {
     let mut iter = profiles.iter();
     let mut out = iter.next()?.clone();
     for p in iter {
+        if p.meta.total_weight > crate::limits::MAX_EXACT_WEIGHT - out.meta.total_weight {
+            return Some(Err(crate::Error::Input(
+                "merged total weight exceeds 2^53 and cannot be summed exactly".into(),
+            )));
+        }
         out.meta.records += p.meta.records;
         out.meta.total_weight += p.meta.total_weight;
         out.meta.unknown_weight += p.meta.unknown_weight;
@@ -51,5 +70,5 @@ pub fn merge(profiles: &[Profile]) -> Option<Profile> {
             *out.stacks.entry(k.clone()).or_insert(0.0) += *w;
         }
     }
-    Some(out)
+    Some(Ok(out))
 }

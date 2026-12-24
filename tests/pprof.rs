@@ -346,7 +346,7 @@ fn traces_to_folded(text: &str) -> std::collections::BTreeMap<String, (f64, u32)
         }
         if let Some(v) = value {
             frames.reverse();
-            let e = out.entry(frames.join(";")).or_insert((0.0, 0));
+            let e = out.entry(frames.join("\u{1f}")).or_insert((0.0, 0));
             e.0 += v;
             e.1 += 1;
         }
@@ -371,7 +371,9 @@ fn real_go_profile_matches_go_tool_pprof_traces() {
         .lines()
         .map(|l| {
             let (s, w) = l.rsplit_once(' ').unwrap();
-            (s.to_string(), w.parse::<f64>().unwrap())
+            // fold escapes `;` inside names (Go generic shapes contain it) as `\u{3b}`
+            let frames: Vec<String> = s.split(';').map(|f| f.replace("\\u{3b}", ";")).collect();
+            (frames.join("\u{1f}"), w.parse::<f64>().unwrap())
         })
         .collect();
     assert_eq!(
@@ -389,4 +391,52 @@ fn real_go_profile_matches_go_tool_pprof_traces() {
     }
     let total: f64 = got.values().sum();
     assert!(total > 3.0e9, "about 3.3 s of CPU recorded, got {total}");
+}
+
+#[test]
+fn packed_fields_are_bounded_while_decoding() {
+    let mut pb = Pb::sample_profile();
+    pb.packed = true;
+    pb.samples[0].0 = vec![1; 500];
+    let o = ParseOptions {
+        limits: Limits {
+            max_stack_depth: 100,
+            ..Limits::default()
+        },
+        ..ParseOptions::default()
+    };
+    assert!(matches!(
+        parse_with(&pb.encode(), Some(Format::Pprof), &o),
+        Err(Error::Limit { .. })
+    ));
+}
+
+#[test]
+fn every_sample_column_is_validated() {
+    let mut pb = Pb::sample_profile();
+    pb.samples[0].1 = vec![-1, 50_000_000]; // negative in the unselected column
+    assert!(parse_with(&pb.encode(), Some(Format::Pprof), &opts()).is_err());
+}
+
+#[test]
+fn frame_ids_and_output_are_deterministic_across_processes() {
+    // Separate processes get differently seeded hash maps; reports must still be identical.
+    let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/corpus/pprof");
+    let run = || {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_flamediff-stat"));
+        cmd.arg("compare").arg("-b");
+        for i in 1..=6 {
+            cmd.arg(corpus.join(format!("base-{i:02}.pb.gz")));
+        }
+        cmd.arg("-c");
+        for i in 1..=6 {
+            cmd.arg(corpus.join(format!("slow10-{i:02}.pb.gz")));
+        }
+        cmd.args(["--json", "-", "--bootstrap", "300"]);
+        cmd.output().unwrap().stdout
+    };
+    let first = run();
+    for _ in 0..3 {
+        assert_eq!(run(), first);
+    }
 }

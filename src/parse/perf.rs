@@ -316,12 +316,22 @@ pub(crate) fn parse(
             if f.addr.is_none() && !f.inlined && is_srcline(trimmed) && !group.is_empty() {
                 continue;
             }
-            let same_addr = match (group.last(), f.addr) {
-                (Some(prev), Some(a)) => prev.addr == Some(a),
+            // Lines describe one stack entry only when they share an address and at least one
+            // of them is an inlined expansion; two physical lines with the same address are two
+            // entries (recursion returning to the same call site).
+            let same_entry = match (group.last(), f.addr) {
+                (Some(prev), Some(a)) => prev.addr == Some(a) && (f.inlined || prev.inlined),
                 _ => false,
             };
-            if !same_addr {
+            if !same_entry {
                 flush_group(&mut group, &mut leaf_first, table)?;
+            }
+            if group.len() + leaf_first.len() >= opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
             }
             group.push(f);
             continue;
@@ -343,7 +353,13 @@ pub(crate) fn parse(
             leaf_first.clear();
             in_block = false;
         }
-        if trimmed.starts_with("PERF_RECORD_") || trimmed.starts_with('#') {
+        // Side-band records (`PERF_RECORD_LOST`, `PERF_RECORD_COMM`, ... as printed by
+        // `--show-lost-events` / `--show-task-events`) may be preceded by comm, tid and time.
+        if trimmed.starts_with('#')
+            || trimmed
+                .split_ascii_whitespace()
+                .any(|t| t.starts_with("PERF_RECORD_"))
+        {
             profile.meta.skipped_records += 1;
             continue;
         }
@@ -432,27 +448,38 @@ fn resolve_inline_names(
     inline_only: &HashSet<FrameId>,
     physical: &HashSet<FrameId>,
 ) {
+    // Index every physical name by itself and by each suffix that starts after a `::`, so a
+    // short name is resolved with one lookup instead of a scan of all physical names.
+    let mut by_suffix: HashMap<&str, Vec<FrameId>> = HashMap::new();
+    for &ph in physical {
+        let name = table.name(ph);
+        by_suffix.entry(name).or_default().push(ph);
+        let mut rest = name;
+        for _ in 0..64 {
+            match rest.find("::") {
+                Some(i) => {
+                    rest = &rest[i + 2..];
+                    let e = by_suffix.entry(rest).or_default();
+                    if e.last() != Some(&ph) {
+                        e.push(ph);
+                    }
+                }
+                None => break,
+            }
+        }
+    }
     let mut map: HashMap<FrameId, FrameId> = HashMap::new();
     for &id in inline_only {
         if physical.contains(&id) {
             continue;
         }
-        let name = table.name(id);
-        let suffix = format!("::{name}");
-        let mut found = None;
-        let mut unique = true;
-        for &ph in physical {
-            let pn = table.name(ph);
-            if pn == name || pn.ends_with(&suffix) {
-                if found.is_some() {
-                    unique = false;
-                    break;
-                }
-                found = Some(ph);
+        if let Some(c) = by_suffix.get(table.name(id)) {
+            let mut uniq = c.clone();
+            uniq.sort_unstable();
+            uniq.dedup();
+            if uniq.len() == 1 {
+                map.insert(id, uniq[0]);
             }
-        }
-        if let (true, Some(ph)) = (unique, found) {
-            map.insert(id, ph);
         }
     }
     if map.is_empty() {

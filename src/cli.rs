@@ -155,9 +155,15 @@ struct StatsArgs {
     /// Maximum runs per side.
     #[arg(long, value_name = "N", default_value_t = Limits::default().max_runs_per_side)]
     max_runs_per_side: usize,
-    /// Maximum bootstrap work (resamples x tested paths x runs).
+    /// Maximum bootstrap work (resamples x tested paths x (run pairs + runs)).
     #[arg(long, value_name = "N", default_value_t = Limits::default().max_bootstrap_work)]
     max_bootstrap_work: u64,
+    /// Maximum call-tree nodes x runs (8 bytes each).
+    #[arg(long, value_name = "N", default_value_t = Limits::default().max_matrix_cells)]
+    max_matrix_cells: u64,
+    /// Maximum bytes of a JSON or SVG report.
+    #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_output_bytes)]
+    max_output_bytes: u64,
 }
 
 impl StatsArgs {
@@ -182,6 +188,8 @@ impl StatsArgs {
                 max_tree_nodes: self.max_tree_nodes,
                 max_runs_per_side: self.max_runs_per_side,
                 max_bootstrap_work: self.max_bootstrap_work,
+                max_matrix_cells: self.max_matrix_cells,
+                max_output_bytes: self.max_output_bytes,
                 ..limits.clone()
             },
         }
@@ -384,7 +392,7 @@ fn cmd_fold(args: &FoldArgs) -> Result<ExitCode, Error> {
     for f in &args.files {
         profiles.push(loader.load(f)?);
     }
-    let merged = fold::merge(&profiles).expect("at least one input");
+    let merged = fold::merge(&profiles).expect("at least one input")?;
     let text = fold::to_folded(&merged, &loader.table);
     let mut out = std::io::stdout().lock();
     if out.write_all(text.as_bytes()).is_err() {
@@ -419,7 +427,7 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
     let cmp = compare(&base, &cand, &opts)?;
     let json_stdout = args.json.as_ref().is_some_and(|p| p.as_os_str() == "-");
     if let Some(p) = &args.json {
-        write_out(p, &report::render_json(&cmp, &loader.table))?;
+        write_out(p, &report::render_json(&cmp, &loader.table)?)?;
     }
     if let Some(p) = &args.svg {
         let theme = match args.theme {
@@ -427,7 +435,7 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
             ThemeArg::Dark => svg::Theme::Dark,
             ThemeArg::Auto => svg::Theme::Auto,
         };
-        write_out(p, &svg::render_svg(&cmp, &loader.table, theme))?;
+        write_out(p, &svg::render_svg(&cmp, &loader.table, theme)?)?;
     }
     if !json_stdout {
         let _ = std::io::stdout()

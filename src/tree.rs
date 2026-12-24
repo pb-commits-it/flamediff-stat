@@ -32,6 +32,15 @@ pub const ROOT_FRAME: FrameId = u32::MAX;
 impl CallTree {
     /// Merge `profiles` (all runs, in order) into one tree.
     pub fn build(profiles: &[&Profile], max_nodes: usize) -> Result<CallTree, Error> {
+        Self::build_bounded(profiles, max_nodes, u64::MAX)
+    }
+
+    /// As [`CallTree::build`], also refusing more than `max_cells` matrix cells (nodes x runs).
+    pub fn build_bounded(
+        profiles: &[&Profile],
+        max_nodes: usize,
+        max_cells: u64,
+    ) -> Result<CallTree, Error> {
         let runs = profiles.len();
         let mut t = CallTree {
             frame: vec![ROOT_FRAME],
@@ -63,6 +72,13 @@ impl CallTree {
                                     "compare",
                                     "call-tree nodes (--max-tree-nodes)",
                                     max_nodes as u64,
+                                ));
+                            }
+                            if (n as u64 + 1).saturating_mul(runs as u64) > max_cells {
+                                return Err(Error::limit(
+                                    "compare",
+                                    "call-tree nodes x runs (--max-matrix-cells)",
+                                    max_cells,
                                 ));
                             }
                             let n = n as NodeId;

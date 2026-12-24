@@ -261,6 +261,109 @@ fn deep_stacks_do_not_overflow() {
     };
     let cmp = compare(&base, &cand, &opts).unwrap();
     assert_eq!(cmp.tree.len(), 20_001);
-    let json = flamediff_stat::report::render_json(&cmp, &table);
-    assert!(json.contains("\"schema\": 1"));
+    // Full paths of a 20,000-deep chain are quadratic in size: the output budget stops it.
+    assert!(matches!(
+        flamediff_stat::report::render_json(&cmp, &table),
+        Err(flamediff_stat::Error::Limit { .. })
+    ));
+    // The SVG draws at most 256 rows and short tooltips, so it stays small.
+    let svg =
+        flamediff_stat::svg::render_svg(&cmp, &table, flamediff_stat::svg::Theme::Light).unwrap();
+    assert!(svg.len() < 2_000_000, "{}", svg.len());
+}
+
+#[test]
+fn origin_counts_offsetting_flagged_callees() {
+    // parent +90 = self +80 + child x +70 + child y -60: callees explain only +10, so the parent
+    // is an origin even though a same-direction child is flagged.
+    let mut table = FrameTable::new(NormalizeOptions::none());
+    let mut rng = Rng::new(5);
+    let mut mk = |tag: &str, i: u32, p: f64, x: f64, y: f64, other: f64| {
+        let mut path = |s: &str| -> Vec<u32> {
+            s.split(';')
+                .map(|f| table.intern_raw("t", f).unwrap())
+                .collect()
+        };
+        let n = |v: f64, rng: &mut Rng| (v * (1.0 + 0.01 * (rng.unit() - 0.5))).round();
+        let stacks = vec![
+            (path("main;p"), n(p, &mut rng)),
+            (path("main;p;x"), n(x, &mut rng)),
+            (path("main;p;y"), n(y, &mut rng)),
+            (path("main;q"), n(other, &mut rng)),
+        ];
+        Profile::from_stacks(&format!("{tag}-{i}"), Format::Collapsed, "samples", &stacks).unwrap()
+    };
+    let base: Vec<Profile> = (0..10)
+        .map(|i| mk("b", i, 200.0, 300.0, 300.0, 1000.0))
+        .collect();
+    let cand: Vec<Profile> = (0..10)
+        .map(|i| mk("c", i, 280.0, 370.0, 240.0, 1000.0))
+        .collect();
+    let cmp = compare(&base, &cand, &CompareOptions::default()).unwrap();
+    let find = |name: &str| {
+        cmp.stats
+            .iter()
+            .find(|s| cmp.path_names(s.node, &table).join(";") == name)
+            .unwrap()
+    };
+    assert_eq!(find("main;p;x").verdict, Verdict::Regression);
+    assert_eq!(find("main;p;y").verdict, Verdict::Improvement);
+    let p = find("main;p");
+    assert_eq!(p.verdict, Verdict::Regression);
+    assert!(p.origin, "net callee change +10 of +90");
+}
+
+#[test]
+fn matrix_and_output_budgets() {
+    let mut w = World::new();
+    let base = w.runs(4, 1.0);
+    let cand = w.runs(4, 1.0);
+    let cells = CompareOptions {
+        limits: Limits {
+            max_matrix_cells: 16,
+            ..Limits::default()
+        },
+        ..CompareOptions::default()
+    };
+    assert!(matches!(
+        compare(&base, &cand, &cells),
+        Err(Error::Limit { .. })
+    ));
+    let out = CompareOptions {
+        limits: Limits {
+            max_output_bytes: 2_000,
+            ..Limits::default()
+        },
+        ..CompareOptions::default()
+    };
+    let cmp = compare(&base, &cand, &out).unwrap();
+    assert!(matches!(
+        flamediff_stat::report::render_json(&cmp, &w.table),
+        Err(Error::Limit { .. })
+    ));
+    assert!(matches!(
+        flamediff_stat::svg::render_svg(&cmp, &w.table, flamediff_stat::svg::Theme::Light),
+        Err(Error::Limit { .. })
+    ));
+}
+
+#[test]
+fn confidence_level_labels_follow_the_setting() {
+    let mut w = World::new();
+    let base = w.runs(10, 1.0);
+    let cand = w.runs(10, 1.15);
+    let cmp = compare(
+        &base,
+        &cand,
+        &CompareOptions {
+            ci_level: 0.9,
+            ..CompareOptions::default()
+        },
+    )
+    .unwrap();
+    let t = flamediff_stat::report::render_table(&cmp, &w.table, 10, false);
+    assert!(t.contains("90% CI") && !t.contains("95%"), "{t}");
+    let svg =
+        flamediff_stat::svg::render_svg(&cmp, &w.table, flamediff_stat::svg::Theme::Light).unwrap();
+    assert!(svg.contains("90% CI") && !svg.contains("95%"));
 }

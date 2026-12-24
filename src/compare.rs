@@ -277,7 +277,11 @@ pub fn compare(
     let nb = base.len();
     let nc = cand.len();
     let runs: Vec<&Profile> = base.iter().chain(cand).collect();
-    let tree = CallTree::build(&runs, opts.limits.max_tree_nodes)?;
+    let tree = CallTree::build_bounded(
+        &runs,
+        opts.limits.max_tree_nodes,
+        opts.limits.max_matrix_cells,
+    )?;
     let totals: Vec<f64> = runs.iter().map(|p| p.meta.total_weight).collect();
     let base_total_mean = stats::mean(&totals[..nb]);
     let cand_total_mean = stats::mean(&totals[nb..]);
@@ -404,13 +408,19 @@ pub fn compare(
         if !matches!(v, Verdict::Regression | Verdict::Improvement) {
             continue;
         }
+        // Net change of all flagged callees (offsetting ones included), in this path's direction.
         let explained: f64 = tree.children[node as usize]
             .iter()
-            .filter(|&&c| stats_v[c as usize].verdict == v)
+            .filter(|&&c| {
+                matches!(
+                    stats_v[c as usize].verdict,
+                    Verdict::Regression | Verdict::Improvement
+                )
+            })
             .map(|&c| stats_v[c as usize].delta_mean)
             .sum();
         let own = stats_v[node as usize].delta_mean;
-        stats_v[node as usize].origin = explained.abs() < 0.5 * own.abs();
+        stats_v[node as usize].origin = explained * own.signum() < 0.5 * own.abs();
     }
 
     let tested = tested_nodes.len();
@@ -422,8 +432,8 @@ pub fn compare(
         };
         if min_p * tested as f64 * c > opts.alpha {
             warnings.push(format!(
-                "low power: with {nb} vs {nc} runs the smallest attainable p is {min_p:.2e}, so a single changed path among {tested} tested cannot reach q <= {}; record more runs",
-                opts.alpha
+                "low power: with {nb} vs {nc} runs and no ties the smallest exact p is {min_p:.2e}, above the {:.1e} a single changed path among {tested} tested needs; record more runs",
+                opts.alpha / (tested as f64 * c)
             ));
         } else if nb.min(nc) < 8 {
             warnings.push(format!(

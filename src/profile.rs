@@ -208,7 +208,7 @@ impl Profile {
         }
         let mut p = Profile::new(source, format, unit.to_string(), &key);
         for (frames, w) in stacks {
-            if !w.is_finite() || *w < 0.0 {
+            if !w.is_finite() || *w < 0.0 || *w > MAX_EXACT_WEIGHT {
                 return Err(Error::parse(
                     source,
                     None,
@@ -232,15 +232,14 @@ impl Profile {
         if weight == 0.0 || frames.is_empty() {
             return Ok(());
         }
-        let total = self.meta.total_weight + weight;
-        if total > MAX_EXACT_WEIGHT {
+        if weight > MAX_EXACT_WEIGHT - self.meta.total_weight {
             return Err(Error::parse(
                 &self.meta.source,
                 line,
                 "total weight exceeds 2^53 and cannot be summed exactly",
             ));
         }
-        self.meta.total_weight = total;
+        self.meta.total_weight += weight;
         if unknown.is_some() && frames.last().copied() == unknown {
             self.meta.unknown_weight += weight;
         }

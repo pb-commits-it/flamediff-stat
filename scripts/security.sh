@@ -48,8 +48,8 @@ echo "==> [security] cargo audit (RustSec advisory DB)"
 "${CARGO_AUDIT}" audit --deny warnings
 
 if [ -f "${ROOT}/tools/ui/package-lock.json" ]; then
-  echo "==> [security] npm audit (tools/ui; --omit=dev --audit-level=high)"
-  (cd "${ROOT}/tools/ui" && npm audit --omit=dev --audit-level=high)
+  echo "==> [security] npm audit (tools/ui; runtime: --omit=dev, and the dev-only checker tree)"
+  (cd "${ROOT}/tools/ui" && npm audit --omit=dev --audit-level=high && npm audit --include=dev --audit-level=high)
 fi
 
 echo "==> [security] static checks: private-key headers, home-directory paths, external references in SVG"

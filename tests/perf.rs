@@ -244,3 +244,43 @@ mod props {
         }
     }
 }
+
+#[test]
+fn recursion_returning_to_one_call_site_keeps_every_frame() {
+    // three physical frames share a return address: they are three stack entries
+    let text = "app 1 1.000001: 10 cycles: \n\t 30 rec+0x5 (/a)\n\t 20 rec+0x9 (/a)\n\t 20 rec+0x9 (/a)\n\t 10 main (/a)\n";
+    assert_eq!(folded(text), "app;main;rec;rec;rec 1\n");
+}
+
+#[test]
+fn side_band_records_with_a_comm_time_prefix_are_skipped() {
+    let text = "app 1 1.000001: 10 cycles: \n\t 10 f (/a)\n\n\
+app     1 [000] 1.000002: PERF_RECORD_LOST lost 5\n\n\
+app     1 [000] 1.000003: PERF_RECORD_COMM: app:1/1\n\n\
+app 1 1.000004: 10 cycles: \n\t 10 g (/a)\n";
+    let (p, t) = parse_with(text.as_bytes(), Some(Format::PerfScript), &opts()).unwrap();
+    assert_eq!(p.meta.skipped_records, 2);
+    assert_eq!(
+        flamediff_stat::fold::to_folded(&p, &t),
+        "app;f 1\napp;g 1\n"
+    );
+}
+
+#[test]
+fn inline_groups_are_bounded_by_the_stack_limit() {
+    let mut text = String::from("a 1 1.000001: 10 cycles: \n");
+    for i in 0..200 {
+        text.push_str(&format!("\t 1000 f{i} (inlined)\n"));
+    }
+    let o = ParseOptions {
+        limits: Limits {
+            max_stack_depth: 50,
+            ..Limits::default()
+        },
+        ..opts()
+    };
+    assert!(matches!(
+        parse_with(text.as_bytes(), Some(Format::PerfScript), &o),
+        Err(Error::Limit { .. })
+    ));
+}

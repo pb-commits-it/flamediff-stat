@@ -97,7 +97,7 @@ fn layout_is_an_icicle() {
 fn svg_is_self_contained_escaped_and_accessible() {
     let (t, cmp) = scenario();
     for theme in [Theme::Light, Theme::Dark, Theme::Auto] {
-        let svg = render_svg(&cmp, &t, theme);
+        let svg = render_svg(&cmp, &t, theme).unwrap();
         assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
         assert!(svg.contains("role=\"img\""));
         assert!(svg.contains("<title id=\"fd-title\">") && svg.contains("<desc id=\"fd-desc\">"));
@@ -119,7 +119,7 @@ fn svg_is_self_contained_escaped_and_accessible() {
         );
         assert!(svg.trim_end().ends_with("</svg>"));
     }
-    let auto = render_svg(&cmp, &t, Theme::Auto);
+    let auto = render_svg(&cmp, &t, Theme::Auto).unwrap();
     assert!(auto.contains("@media (prefers-color-scheme: dark)"));
 }
 
@@ -129,7 +129,7 @@ fn quiet_comparison_renders_no_colour() {
     let base = runs(&mut t, "b", 8, &[("main;a", 100.0), ("main;b", 50.0)]);
     let cand = runs(&mut t, "c", 8, &[("main;a", 100.0), ("main;b", 50.0)]);
     let cmp = compare(&base, &cand, &CompareOptions::default()).unwrap();
-    let svg = render_svg(&cmp, &t, Theme::Light);
+    let svg = render_svg(&cmp, &t, Theme::Light).unwrap();
     assert!(svg.contains("No call path changed beyond run-to-run noise"));
     // only the two legend swatches carry the regression class, one the improvement class
     assert_eq!(svg.matches(" reg\"").count(), 2);

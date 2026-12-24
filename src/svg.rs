@@ -28,6 +28,10 @@ pub const ADVANCE_EM: f64 = 0.6;
 /// Fraction of a frame's width that label text may use: 8.5% headroom with the embedded font,
 /// still over 8% if a viewer falls back to DejaVu Sans Mono (advance 0.602 em).
 pub const TEXT_FILL: f64 = 0.915;
+/// Deepest row drawn.
+pub const MAX_ROWS: u32 = 256;
+/// Frames of a path shown in a frame's tooltip.
+const TIP_FRAMES: usize = 16;
 /// Frames narrower than this fraction of the root are not drawn.
 pub const MIN_FRAME: f64 = 0.001;
 
@@ -363,11 +367,30 @@ fn layout(cmp: &Comparison, scale: f64) -> (Vec<Frame>, usize, usize) {
 }
 
 /// Render the comparison as a self-contained SVG document.
-pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String {
+/// Fails with [`crate::Error::Limit`] instead of growing past `max_output_bytes`.
+pub fn render_svg(
+    cmp: &Comparison,
+    table: &FrameTable,
+    theme: Theme,
+) -> Result<String, crate::Error> {
     let inner = WIDTH - 2.0 * MARGIN;
     let root = cmp.stats[0].pooled_mean.max(f64::MIN_POSITIVE);
     let scale = inner / root;
-    let (frames, hidden, hidden_flagged) = layout(cmp, scale);
+    let (mut frames, mut hidden, mut hidden_flagged) = layout(cmp, scale);
+    // Rows deeper than MAX_ROWS are not drawn either (they are counted with the hidden frames).
+    frames.retain(|f| {
+        if f.depth < MAX_ROWS {
+            return true;
+        }
+        hidden += 1;
+        if matches!(
+            cmp.stats[f.node as usize].verdict,
+            Verdict::Regression | Verdict::Improvement
+        ) {
+            hidden_flagged += 1;
+        }
+        false
+    });
     let max_depth = frames.iter().map(|f| f.depth).max().unwrap_or(0);
 
     let top = 96.0;
@@ -414,7 +437,7 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
     let o = &cmp.options;
     let total = (cmp.cand_total_mean - cmp.base_total_mean) / cmp.base_total_mean;
     let meta = format!(
-        "baseline {} runs · candidate {} runs · {} · total {} · Mann-Whitney U, {} q<={}, HL {:.0}% CI, min change {:.2}%",
+        "baseline {} runs · candidate {} runs · {} · total {} · Mann-Whitney U, {} q<={}, HL {}% CI, min change {:.2}%",
         cmp.n_base,
         cmp.n_cand,
         crate::report::sanitize(&cmp.unit),
@@ -424,7 +447,7 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
             crate::stats::Fdr::By => "BY",
         },
         o.alpha,
-        o.ci_level * 100.0,
+        crate::report::level(o.ci_level),
         o.min_delta * 100.0
     );
     let meta = fit(&meta, fit_chars(inner + 6.0, 11.0)).unwrap_or_default();
@@ -514,11 +537,15 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
         let full = if f.node == 0 {
             "all".to_string()
         } else {
-            cmp.path_names(f.node, table)
-                .iter()
-                .map(|n| crate::report::sanitize(n))
-                .collect::<Vec<_>>()
-                .join(" › ")
+            // the last TIP_FRAMES frames of the path keep tooltips linear in depth
+            let names = cmp.path_names(f.node, table);
+            let skip = names.len().saturating_sub(TIP_FRAMES);
+            let mut parts: Vec<String> = Vec::with_capacity(TIP_FRAMES + 1);
+            if skip > 0 {
+                parts.push(format!("… {skip} more"));
+            }
+            parts.extend(names[skip..].iter().map(|n| crate::report::sanitize(n)));
+            parts.join(" › ")
         };
         let tip = format!(
             "{full}\nmean per run: baseline {} · candidate {} ({})\n{}",
@@ -532,10 +559,11 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
             match s.verdict {
                 Verdict::Untested => "not tested (below --min-weight)".to_string(),
                 _ => format!(
-                    "{}{} · HL shift {} of total, 95% CI [{}, {}] · p {:.2e} · q {:.2e}",
+                    "{}{} · HL shift {} of total, {}% CI [{}, {}] · p {:.2e} · q {:.2e}",
                     s.verdict.name(),
                     if s.origin { " (origin)" } else { "" },
                     pct(s.hl / cmp.scale),
+                    crate::report::level(cmp.options.ci_level),
                     pct(s.ci.0 / cmp.scale),
                     pct(s.ci.1 / cmp.scale),
                     s.p,
@@ -561,6 +589,13 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
             );
         }
         out.push_str("</g>\n");
+        if out.len() as u64 > cmp.options.limits.max_output_bytes {
+            return Err(crate::Error::limit(
+                "report",
+                "report bytes (--max-output-bytes)",
+                cmp.options.limits.max_output_bytes,
+            ));
+        }
     }
     out.push_str("</g>\n");
 
@@ -605,8 +640,13 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
     ];
     let _ = writeln!(
         out,
-        "<text class=\"k\" x=\"{}\" y=\"{table_top}\">ROLE</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">CHANGE</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">95% CI (HL)</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">Q</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">PATH (CALLER › FRAME)</text>",
-        cols[0], cols[1], cols[2], cols[3], cols[4]
+        "<text class=\"k\" x=\"{}\" y=\"{table_top}\">ROLE</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">CHANGE</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">{}% CI (HL)</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">Q</text><text class=\"k\" x=\"{}\" y=\"{table_top}\">PATH (CALLER › FRAME)</text>",
+        cols[0],
+        cols[1],
+        cols[2],
+        crate::report::level(cmp.options.ci_level),
+        cols[3],
+        cols[4]
     );
     if findings.is_empty() {
         let _ = writeln!(
@@ -670,7 +710,7 @@ pub fn render_svg(cmp: &Comparison, table: &FrameTable, theme: Theme) -> String 
         "<text class=\"t2\" x=\"{MARGIN}\" y=\"{foot_y}\">{}</text>\n</svg>",
         xml(&fit(&foot, fit_chars(inner + 6.0, 11.0)).unwrap_or_default())
     );
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

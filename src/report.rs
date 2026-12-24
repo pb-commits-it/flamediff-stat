@@ -18,6 +18,16 @@ use std::fmt::Write as _;
 use crate::compare::{Comparison, PathStat, Verdict};
 use crate::profile::FrameTable;
 
+/// Confidence level as a percentage label: `95`, `90`, `99.9`.
+pub fn level(l: f64) -> String {
+    let v = l * 100.0;
+    if (v - v.round()).abs() < 1e-9 {
+        format!("{v:.0}")
+    } else {
+        format!("{v}")
+    }
+}
+
 fn pct(v: f64) -> String {
     if v.is_nan() {
         "-".into()
@@ -120,14 +130,14 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool)
     );
     let _ = writeln!(
         out,
-        "gates: Mann-Whitney U, {} q <= {}, Hodges-Lehmann shift >= {:.2}% of baseline total, its bootstrap {:.0}% CI excludes 0{}",
+        "gates: Mann-Whitney U, {} q <= {}, Hodges-Lehmann shift >= {:.2}% of baseline total, its bootstrap {}% CI excludes 0{}",
         match o.fdr {
             crate::stats::Fdr::Bh => "BH",
             crate::stats::Fdr::By => "BY",
         },
         o.alpha,
         o.min_delta * 100.0,
-        o.ci_level * 100.0,
+        level(o.ci_level),
         o.max_ci_width
             .map(|w| format!(", CI width <= {:.2}%", w * 100.0))
             .unwrap_or_default()
@@ -141,7 +151,13 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool)
     );
     let header = format!(
         "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}",
-        "", "change", "relative", "95% CI", "p", "q", "path (caller › frame)"
+        "",
+        "change",
+        "relative",
+        format!("{}% CI", level(o.ci_level)),
+        "p",
+        "q",
+        "path (caller › frame)"
     );
     for (title, v) in [
         ("Regressions", Verdict::Regression),
@@ -222,8 +238,21 @@ pub fn json_num(v: f64) -> String {
     }
 }
 
-/// Machine-readable report, schema 1. Lists every tested path in tree pre-order.
-pub fn render_json(cmp: &Comparison, table: &FrameTable) -> String {
+fn over_budget(len: usize, cmp: &Comparison) -> Result<(), crate::Error> {
+    let max = cmp.options.limits.max_output_bytes;
+    if len as u64 > max {
+        return Err(crate::Error::limit(
+            "report",
+            "report bytes (--max-output-bytes)",
+            max,
+        ));
+    }
+    Ok(())
+}
+
+/// Machine-readable report, schema 1. Lists every tested path in tree pre-order. Fails with
+/// [`crate::Error::Limit`] instead of growing past `max_output_bytes`.
+pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate::Error> {
     let o = &cmp.options;
     let mut out = String::new();
     out.push_str("{\n");
@@ -332,7 +361,8 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> String {
             json_num(s.base_self_mean),
             json_num(s.cand_self_mean)
         );
+        over_budget(out.len(), cmp)?;
     }
     out.push_str("\n  ]\n}\n");
-    out
+    Ok(out)
 }
