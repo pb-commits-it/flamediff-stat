@@ -1,4 +1,4 @@
-### perf base vs slow10 (commit 0cc7dbb)
+### perf base vs slow10 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · samples · metric absolute · 19 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 1,882 -> candidate mean 1,998 (+6.17%)
@@ -9,7 +9,7 @@ Regressions: 1 origin(s), 12 caller path(s); change = Hodges-Lehmann shift in % 
   + 12 caller path(s) changed with these origins (--all lists them)
 exit=1
 
-### perf base vs slow3 (commit 0cc7dbb)
+### perf base vs slow3 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · samples · metric absolute · 19 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 1,882 -> candidate mean 1,907 (+1.36%)
@@ -21,18 +21,18 @@ Regressions: 2 origin(s), 11 caller path(s); change = Hodges-Lehmann shift in % 
   + 11 caller path(s) changed with these origins (--all lists them)
 exit=1
 
-### pprof base vs slow10 (commit 0cc7dbb)
+### pprof base vs slow10 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · pprof cpu/nanoseconds · metric absolute · 58 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 4,307,644,945 -> candidate mean 4,396,679,131 (+2.07%)
 
 Regressions: 1 origin(s), 1 caller path(s); change = Hodges-Lehmann shift in % of baseline total
              change  relative              95% CI        p        q  path (caller › frame)
-  ▲ origin   +2.59%   +12.16%    [+1.75%, +3.50%]   2.2e-6   1.3e-4  main.hashTokens › main.mix
+  ▲ origin   +2.59%   +12.16%    [+1.77%, +3.50%]   2.2e-6   1.3e-4  main.hashTokens › main.mix
   + 1 caller path(s) changed with these origins (--all lists them)
 exit=1
 
-### pprof base vs slow3 (commit 0cc7dbb)
+### pprof base vs slow3 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · pprof cpu/nanoseconds · metric absolute · 55 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 4,307,644,945 -> candidate mean 4,271,729,460 (-0.83%)
@@ -40,7 +40,7 @@ total per run: baseline mean 4,307,644,945 -> candidate mean 4,271,729,460 (-0.8
 No call path changed beyond run-to-run noise (55 tested).
 exit=0
 
-### pyspy base vs slow10 (commit 0cc7dbb)
+### pyspy base vs slow10 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · samples · metric absolute · 11 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 336.300 -> candidate mean 359.450 (+6.88%)
@@ -48,7 +48,7 @@ total per run: baseline mean 336.300 -> candidate mean 359.450 (+6.88%)
 No call path changed beyond run-to-run noise (11 tested).
 exit=0
 
-### pyspy base vs slow3 (commit 0cc7dbb)
+### pyspy base vs slow3 (commit 4f93dd2)
 flamediff-stat: 20 baseline vs 20 candidate runs · samples · metric absolute · 11 paths tested
 gates: Mann-Whitney U, BH q <= 0.01, Hodges-Lehmann shift >= 0.50% of baseline total, its bootstrap 95% CI excludes 0
 total per run: baseline mean 336.300 -> candidate mean 350.950 (+4.36%)

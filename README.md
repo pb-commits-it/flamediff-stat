@@ -93,7 +93,7 @@ better (see Power).
 
 The tables come from
 `cargo run --release --example experiments -- bench/holdout bench/results/holdout.json`
-(`bench/results/`) and `bench/results/full-20v20.txt` at commit `0cc7dbb`, default settings and a
+(`bench/results/`) and `bench/results/full-20v20.txt` at commit `4f93dd2`, default settings and a
 fixed seed, on profiles recorded by `bench/record.sh` on one AMD Ryzen 7 9700X (Linux 7.0;
 1-minute load 3 to 6 while recording, 12 to 26 while analysing; GPU: not used). The defaults were
 frozen after a pilot on a first recording (`bench/corpus`) and are evaluated here on a second,
@@ -118,11 +118,15 @@ so they are not independent experiments.
 **Synthetic: 2,000 independent experiments per size** (24 leaf paths, 2,000 samples per run,
 lognormal whole-run speed σ = 0.05 and per-path jitter σ = 0.03, Poisson sampling):
 
-| Runs per side | A/A: experiments with any flag (95% CI) | Power: one leaf with 8.8% of samples 10% slower | False-discovery proportion | Coverage of the nominal 95% CI |
+| Runs per side | A/A: experiments with any flag (95% CI) | Power: one leaf with 8.8% of samples 10% slower | False-discovery proportion | Coverage of the nominal 95% CI of the population Hodges–Lehmann shift |
 |---:|---:|---:|---:|---:|
-| 5 | 0 / 2000 (0 to 0.18%) | 0% | – | 90.5% |
-| 10 | 15 / 2000 = 0.75% (0.42 to 1.23%) | 3.2% | 16.0% | 95.0% |
-| 20 | 9 / 2000 = 0.45% (0.21 to 0.85%) | 25.4% | 1.1% | 94.1% |
+| 5 | 0 / 2000 (0 to 0.18%) | 0% | – | 91.3% |
+| 10 | 15 / 2000 = 0.75% (0.42 to 1.23%) | 3.2% | 16.0% | 95.5% |
+| 20 | 9 / 2000 = 0.45% (0.21 to 0.85%) | 25.4% | 1.1% | 95.1% |
+
+The false-discovery proportion counts flagged paths that are neither the slowed leaf nor one of
+its callers. At 10 runs per side there are few discoveries and 16% of them are such paths, well
+above `alpha`; at 20 runs per side it is 1.1%.
 
 **Power on real injected regressions.** 200 random subsets of the 20 + 20 runs; "found" means
 the changed function was flagged as a regression.
@@ -145,8 +149,8 @@ weight with an unsymbolized leaf excluded). Within one build, 1 pair of distinct
 normalized to the same name (`<alloc::raw_vec::RawVecInner>::finish_grow`).
 
 **Cost** (`bench/results/throughput.txt`): `compare` on 10 + 10 raw `perf script` files
-(39.5 MB, 113 call-tree nodes, 19 tested paths, B = 2000) took 0.12 to 0.15 s wall with 7.4 to
-7.9 MiB peak RSS over 5 runs (release build, load 26).
+(39.5 MB, 144 call-tree nodes, 24 tested paths, B = 2000) took 0.11 to 0.13 s wall with 7.6 MiB
+peak RSS over 5 runs (release build, load 22).
 
 ## Inputs
 

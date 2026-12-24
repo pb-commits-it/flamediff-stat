@@ -1,8 +1,13 @@
 inputs: 10 + 10 perf script files, 39461512 bytes
-load: 26.45 26.87 19.00
-"nodes": 113, "tested": 19
-run 1: wall 0.14 s, peak RSS 7624 KiB
-run 2: wall 0.12 s, peak RSS 7840 KiB
-run 3: wall 0.13 s, peak RSS 7648 KiB
-run 4: wall 0.13 s, peak RSS 7852 KiB
-run 5: wall 0.15 s, peak RSS 7428 KiB
+load: 22.48 25.28 25.44
+"nodes": 144, "tested": 24
+Command exited with non-zero status 1
+run 1: wall 0.12 s, peak RSS 7816 KiB
+Command exited with non-zero status 1
+run 2: wall 0.13 s, peak RSS 7832 KiB
+Command exited with non-zero status 1
+run 3: wall 0.11 s, peak RSS 7808 KiB
+Command exited with non-zero status 1
+run 4: wall 0.11 s, peak RSS 7780 KiB
+Command exited with non-zero status 1
+run 5: wall 0.12 s, peak RSS 7784 KiB
