@@ -1,0 +1,485 @@
+//! pprof `profile.proto`, gzip-compressed or raw.
+//!
+//! A small hand-written protobuf reader (no code generation). Conformance rules:
+//! varints are at most 10 bytes; lengths are bounds-checked; wire types 0, 1, 2 and 5 are
+//! understood and unknown fields of those types are skipped; groups (3, 4) are rejected; repeated
+//! integers are accepted packed and unpacked, fields in any order. `string_table[0]` must be `""`,
+//! string indices are checked; function and location ids must be unique and non-zero and every
+//! reference must resolve; every sample has exactly one value per `sample_type`; negative values
+//! are rejected. The sample type is `default_sample_type` if set, else the last one (pprof's
+//! convention), unless chosen by name or index. Values are used as stored (never re-multiplied by
+//! the period). A location's lines are innermost-first (`profile.proto`), so frames are emitted
+//! caller to callee. Locations without lines become `[unknown]`. Labels are aggregated away.
+//! Profiles whose functions come from `.go` files keep compiler-like suffixes, because Go names
+//! such as `main.cold` are real functions.
+//!
+//! gzip: concatenated members are accepted, CRC and length are verified, truncation or trailing
+//! bytes that are not a gzip member are errors, and output is capped by
+//! [`crate::Limits::max_decompressed_bytes`].
+
+use std::collections::HashMap;
+use std::io::Read;
+
+use crate::error::Error;
+use crate::profile::{FrameId, FrameTable, Profile, UNKNOWN_FRAME};
+use crate::{Format, ParseOptions};
+
+/// Which pprof sample type to use.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SampleTypeSelect {
+    /// `default_sample_type`, else the last sample type.
+    #[default]
+    Default,
+    /// By position in `sample_type`.
+    Index(usize),
+    /// By `type` name, e.g. `cpu` or `samples`.
+    Name(String),
+}
+
+/// Options specific to pprof input.
+#[derive(Clone, Debug, Default)]
+pub struct PprofOptions {
+    /// Sample type selection.
+    pub sample_type: SampleTypeSelect,
+}
+
+pub(crate) fn is_gzip(bytes: &[u8]) -> bool {
+    bytes.len() >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
+}
+
+fn gunzip(source: &str, bytes: &[u8], cap: u64) -> Result<Vec<u8>, Error> {
+    let mut out = Vec::new();
+    let mut dec = flate2::read::MultiGzDecoder::new(bytes).take(cap.saturating_add(1));
+    dec.read_to_end(&mut out)
+        .map_err(|e| Error::parse(source, None, format!("gzip: {e}")))?;
+    if out.len() as u64 > cap {
+        return Err(Error::limit(
+            source,
+            "decompressed bytes (--max-decompressed-bytes)",
+            cap,
+        ));
+    }
+    Ok(out)
+}
+
+struct Reader<'a> {
+    buf: &'a [u8],
+    pos: usize,
+    source: &'a str,
+}
+
+impl<'a> Reader<'a> {
+    fn new(buf: &'a [u8], source: &'a str) -> Self {
+        Reader {
+            buf,
+            pos: 0,
+            source,
+        }
+    }
+
+    fn err(&self, msg: &str) -> Error {
+        Error::parse(
+            self.source,
+            None,
+            format!("protobuf: {msg} at byte {}", self.pos),
+        )
+    }
+
+    fn done(&self) -> bool {
+        self.pos >= self.buf.len()
+    }
+
+    fn varint(&mut self) -> Result<u64, Error> {
+        let mut v: u64 = 0;
+        for i in 0..10 {
+            let Some(&b) = self.buf.get(self.pos) else {
+                return Err(self.err("truncated varint"));
+            };
+            self.pos += 1;
+            if i == 9 && b > 1 {
+                return Err(self.err("varint overflows 64 bits"));
+            }
+            v |= u64::from(b & 0x7f) << (7 * i);
+            if b & 0x80 == 0 {
+                return Ok(v);
+            }
+        }
+        Err(self.err("varint longer than 10 bytes"))
+    }
+
+    fn key(&mut self) -> Result<(u64, u8), Error> {
+        let k = self.varint()?;
+        let field = k >> 3;
+        if field == 0 {
+            return Err(self.err("field number 0"));
+        }
+        Ok((field, (k & 7) as u8))
+    }
+
+    fn bytes(&mut self) -> Result<&'a [u8], Error> {
+        let len = self.varint()?;
+        let end = usize::try_from(len)
+            .ok()
+            .and_then(|l| self.pos.checked_add(l))
+            .filter(|&e| e <= self.buf.len())
+            .ok_or_else(|| self.err("length exceeds message"))?;
+        let s = &self.buf[self.pos..end];
+        self.pos = end;
+        Ok(s)
+    }
+
+    fn fixed(&mut self, n: usize) -> Result<(), Error> {
+        if self.buf.len() - self.pos < n {
+            return Err(self.err("truncated fixed-width field"));
+        }
+        self.pos += n;
+        Ok(())
+    }
+
+    fn skip(&mut self, wt: u8) -> Result<(), Error> {
+        match wt {
+            0 => self.varint().map(|_| ()),
+            1 => self.fixed(8),
+            2 => self.bytes().map(|_| ()),
+            5 => self.fixed(4),
+            _ => Err(self.err(&format!("unsupported wire type {wt}"))),
+        }
+    }
+
+    /// One value or a packed run of values for a repeated integer field.
+    fn repeated(&mut self, wt: u8, out: &mut Vec<u64>, max_len: usize) -> Result<(), Error> {
+        match wt {
+            0 => {
+                out.push(self.varint()?);
+            }
+            2 => {
+                let data = self.bytes()?;
+                let mut r = Reader::new(data, self.source);
+                while !r.done() {
+                    out.push(r.varint()?);
+                }
+            }
+            _ => return Err(self.err("repeated integer with unexpected wire type")),
+        }
+        if out.len() > max_len {
+            return Err(Error::limit(
+                self.source,
+                "repeated field length (--max-stack-depth)",
+                max_len as u64,
+            ));
+        }
+        Ok(())
+    }
+
+    fn int(&mut self, wt: u8) -> Result<u64, Error> {
+        if wt != 0 {
+            return Err(self.err("integer field with unexpected wire type"));
+        }
+        self.varint()
+    }
+}
+
+struct RawSample {
+    locations: Vec<u64>,
+    values: Vec<u64>,
+}
+
+struct RawLocation {
+    /// (function id, line) innermost first.
+    lines: Vec<u64>,
+}
+
+struct RawFunction {
+    name: u64,
+    system_name: u64,
+    filename: u64,
+}
+
+fn signed(v: u64) -> i64 {
+    v as i64
+}
+
+pub(crate) fn parse(
+    source: &str,
+    bytes: &[u8],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    let owned;
+    let data: &[u8] = if is_gzip(bytes) {
+        owned = gunzip(source, bytes, opts.limits.max_decompressed_bytes)?;
+        &owned
+    } else {
+        bytes
+    };
+    let max_rep = opts.limits.max_stack_depth;
+
+    let mut sample_types: Vec<(u64, u64)> = Vec::new();
+    let mut samples: Vec<RawSample> = Vec::new();
+    let mut locations: HashMap<u64, RawLocation> = HashMap::new();
+    let mut functions: HashMap<u64, RawFunction> = HashMap::new();
+    let mut strings: Vec<&[u8]> = Vec::new();
+    let mut default_sample_type: u64 = 0;
+
+    let mut r = Reader::new(data, source);
+    while !r.done() {
+        let (field, wt) = r.key()?;
+        match (field, wt) {
+            (1, 2) => {
+                let mut m = Reader::new(r.bytes()?, source);
+                let (mut ty, mut unit) = (0, 0);
+                while !m.done() {
+                    let (f, w) = m.key()?;
+                    match f {
+                        1 => ty = m.int(w)?,
+                        2 => unit = m.int(w)?,
+                        _ => m.skip(w)?,
+                    }
+                }
+                sample_types.push((ty, unit));
+            }
+            (2, 2) => {
+                let mut m = Reader::new(r.bytes()?, source);
+                let mut s = RawSample {
+                    locations: Vec::new(),
+                    values: Vec::new(),
+                };
+                while !m.done() {
+                    let (f, w) = m.key()?;
+                    match f {
+                        1 => m.repeated(w, &mut s.locations, max_rep)?,
+                        2 => m.repeated(w, &mut s.values, max_rep)?,
+                        _ => m.skip(w)?,
+                    }
+                }
+                samples.push(s);
+            }
+            (4, 2) => {
+                let mut m = Reader::new(r.bytes()?, source);
+                let mut id = 0;
+                let mut lines = Vec::new();
+                while !m.done() {
+                    let (f, w) = m.key()?;
+                    match (f, w) {
+                        (1, _) => id = m.int(w)?,
+                        (4, 2) => {
+                            let mut l = Reader::new(m.bytes()?, source);
+                            let mut func = 0;
+                            while !l.done() {
+                                let (lf, lw) = l.key()?;
+                                match lf {
+                                    1 => func = l.int(lw)?,
+                                    _ => l.skip(lw)?,
+                                }
+                            }
+                            lines.push(func);
+                            if lines.len() > max_rep {
+                                return Err(Error::limit(
+                                    source,
+                                    "inlined lines per location (--max-stack-depth)",
+                                    max_rep as u64,
+                                ));
+                            }
+                        }
+                        (4, _) => return Err(m.err("location.line with unexpected wire type")),
+                        _ => m.skip(w)?,
+                    }
+                }
+                if id == 0 {
+                    return Err(r.err("location id 0"));
+                }
+                if locations.insert(id, RawLocation { lines }).is_some() {
+                    return Err(r.err(&format!("duplicate location id {id}")));
+                }
+            }
+            (5, 2) => {
+                let mut m = Reader::new(r.bytes()?, source);
+                let (mut id, mut name, mut system_name, mut filename) = (0, 0, 0, 0);
+                while !m.done() {
+                    let (f, w) = m.key()?;
+                    match f {
+                        1 => id = m.int(w)?,
+                        2 => name = m.int(w)?,
+                        3 => system_name = m.int(w)?,
+                        4 => filename = m.int(w)?,
+                        _ => m.skip(w)?,
+                    }
+                }
+                if id == 0 {
+                    return Err(r.err("function id 0"));
+                }
+                if functions
+                    .insert(
+                        id,
+                        RawFunction {
+                            name,
+                            system_name,
+                            filename,
+                        },
+                    )
+                    .is_some()
+                {
+                    return Err(r.err(&format!("duplicate function id {id}")));
+                }
+            }
+            (6, 2) => strings.push(r.bytes()?),
+            (14, _) => default_sample_type = r.int(wt)?,
+            (1 | 2 | 4 | 5 | 6, _) => {
+                return Err(r.err(&format!("field {field} with unexpected wire type {wt}")));
+            }
+            _ => r.skip(wt)?,
+        }
+    }
+
+    if strings.first().is_some_and(|s| !s.is_empty()) {
+        return Err(Error::parse(source, None, "string_table[0] must be empty"));
+    }
+    let string = |idx: u64| -> Result<&str, Error> {
+        let s = usize::try_from(idx)
+            .ok()
+            .and_then(|i| strings.get(i))
+            .ok_or_else(|| {
+                Error::parse(source, None, format!("string index {idx} out of range"))
+            })?;
+        std::str::from_utf8(s).map_err(|_| Error::parse(source, None, "string is not UTF-8"))
+    };
+    if sample_types.is_empty() {
+        return Err(Error::parse(source, None, "profile has no sample_type"));
+    }
+    let chosen = match &opts.pprof.sample_type {
+        SampleTypeSelect::Index(i) => {
+            if *i >= sample_types.len() {
+                return Err(Error::Input(format!(
+                    "{source}: sample type index {i} out of range ({} types)",
+                    sample_types.len()
+                )));
+            }
+            *i
+        }
+        SampleTypeSelect::Name(n) => {
+            let mut found = None;
+            for (i, (ty, _)) in sample_types.iter().enumerate() {
+                if string(*ty)? == n {
+                    found = Some(i);
+                }
+            }
+            found.ok_or_else(|| {
+                Error::Input(format!(
+                    "{source}: no sample type named {}",
+                    crate::report::sanitize(n)
+                ))
+            })?
+        }
+        SampleTypeSelect::Default => {
+            let mut idx = sample_types.len() - 1;
+            if default_sample_type != 0 {
+                let want = string(default_sample_type)?;
+                for (i, (ty, _)) in sample_types.iter().enumerate() {
+                    if string(*ty)? == want {
+                        idx = i;
+                    }
+                }
+            }
+            idx
+        }
+    };
+    let (ty, unit) = sample_types[chosen];
+    let unit_key = format!("pprof {}/{}", string(ty)?, string(unit)?);
+
+    let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
+    // Go names legitimately end in `.cold` or `.part.1` (package-qualified functions), so
+    // compiler-suffix stripping is off for profiles whose functions come from `.go` files.
+    let mut is_go = false;
+    for f in functions.values() {
+        if string(f.filename)?.ends_with(".go") {
+            is_go = true;
+            break;
+        }
+    }
+    // Resolve each function to a frame id once.
+    let mut func_frame: HashMap<u64, FrameId> = HashMap::with_capacity(functions.len());
+    for (&id, f) in &functions {
+        let mut name = string(f.name)?;
+        if name.is_empty() {
+            name = string(f.system_name)?;
+        }
+        let fid = if name.is_empty() {
+            unknown
+        } else if is_go {
+            table.intern_raw_keep_suffixes(source, name)?
+        } else {
+            table.intern_raw(source, name)?
+        };
+        func_frame.insert(id, fid);
+    }
+    // Resolve each location to its frames, caller first.
+    let mut loc_frames: HashMap<u64, Vec<FrameId>> = HashMap::with_capacity(locations.len());
+    for (&id, loc) in &locations {
+        let mut frames = Vec::with_capacity(loc.lines.len().max(1));
+        for func in loc.lines.iter().rev() {
+            let f = func_frame.get(func).ok_or_else(|| {
+                Error::parse(
+                    source,
+                    None,
+                    format!("location {id} references missing function {func}"),
+                )
+            })?;
+            frames.push(*f);
+        }
+        if frames.is_empty() {
+            frames.push(unknown);
+        }
+        loc_frames.insert(id, frames);
+    }
+
+    let mut profile = Profile::new(source, Format::Pprof, unit_key, bytes);
+    let mut stack: Vec<FrameId> = Vec::new();
+    for (n, s) in samples.iter().enumerate() {
+        if s.values.len() != sample_types.len() {
+            return Err(Error::parse(
+                source,
+                None,
+                format!(
+                    "sample {n} has {} values for {} sample types",
+                    s.values.len(),
+                    sample_types.len()
+                ),
+            ));
+        }
+        let v = signed(s.values[chosen]);
+        if v < 0 {
+            return Err(Error::parse(
+                source,
+                None,
+                format!("sample {n} has a negative value"),
+            ));
+        }
+        let w = v as f64;
+        if w > crate::limits::MAX_EXACT_WEIGHT {
+            return Err(Error::parse(source, None, "sample value exceeds 2^53"));
+        }
+        stack.clear();
+        for loc in s.locations.iter().rev() {
+            let frames = loc_frames.get(loc).ok_or_else(|| {
+                Error::parse(
+                    source,
+                    None,
+                    format!("sample {n} references missing location {loc}"),
+                )
+            })?;
+            if stack.len() + frames.len() > opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
+            }
+            stack.extend_from_slice(frames);
+        }
+        if stack.is_empty() {
+            stack.push(unknown);
+        }
+        profile.add(&stack, w, Some(unknown), None)?;
+    }
+    Ok(profile)
+}

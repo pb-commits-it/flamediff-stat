@@ -11,7 +11,7 @@ pub mod error;
 pub mod fold;
 pub mod limits;
 pub mod normalize;
-mod parse;
+pub mod parse;
 pub mod profile;
 pub mod report;
 
@@ -26,6 +26,10 @@ pub struct ParseOptions {
     pub limits: Limits,
     /// Unit label for folded inputs (default `samples`).
     pub unit: Option<String>,
+    /// `perf script` options.
+    pub perf: parse::perf::PerfOptions,
+    /// pprof options.
+    pub pprof: parse::pprof::PprofOptions,
 }
 
 /// Parse one profile. `format = None` auto-detects.
@@ -46,14 +50,9 @@ pub fn parse_profile(
     let format = format.unwrap_or_else(|| detect_format(bytes));
     match format {
         Format::Collapsed => parse::collapsed::parse(source, bytes, opts, table),
-        other => Err(Error::Input(format!(
-            "{source}: format {} is not supported yet",
-            other.name()
-        ))),
+        Format::PerfScript => parse::perf::parse(source, bytes, opts, table),
+        Format::Pprof => parse::pprof::parse(source, bytes, opts, table),
     }
 }
 
-/// Guess the format from the first bytes.
-pub fn detect_format(_bytes: &[u8]) -> Format {
-    Format::Collapsed
-}
+pub use parse::detect_format;

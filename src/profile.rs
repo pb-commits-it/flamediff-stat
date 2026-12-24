@@ -42,6 +42,7 @@ pub struct FrameTable {
     names: Vec<Box<str>>,
     by_name: HashMap<Box<str>, FrameId>,
     by_raw: HashMap<Box<str>, FrameId>,
+    by_raw_keep_suffixes: HashMap<Box<str>, FrameId>,
     max_unique: usize,
 }
 
@@ -53,6 +54,7 @@ impl FrameTable {
             names: Vec::new(),
             by_name: HashMap::new(),
             by_raw: HashMap::new(),
+            by_raw_keep_suffixes: HashMap::new(),
             max_unique: Limits::default().max_unique_frames,
         }
     }
@@ -76,6 +78,27 @@ impl FrameTable {
         let id = self.intern_normalized(source, &norm)?;
         if self.by_raw.len() < self.max_unique.saturating_mul(2) {
             self.by_raw.insert(raw.into(), id);
+        }
+        Ok(id)
+    }
+
+    /// Intern a raw name with compiler-suffix stripping turned off, for inputs known to come from
+    /// a language whose names legitimately end in `.cold` or `.part.1` (Go).
+    pub fn intern_raw_keep_suffixes(&mut self, source: &str, raw: &str) -> Result<FrameId, Error> {
+        if !self.opts.strip_suffixes {
+            return self.intern_raw(source, raw);
+        }
+        if let Some(&id) = self.by_raw_keep_suffixes.get(raw) {
+            return Ok(id);
+        }
+        let opts = NormalizeOptions {
+            strip_suffixes: false,
+            ..self.opts
+        };
+        let norm = normalize_symbol(raw, &opts);
+        let id = self.intern_normalized(source, &norm)?;
+        if self.by_raw_keep_suffixes.len() < self.max_unique.saturating_mul(2) {
+            self.by_raw_keep_suffixes.insert(raw.into(), id);
         }
         Ok(id)
     }

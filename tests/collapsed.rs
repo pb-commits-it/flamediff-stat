@@ -60,7 +60,6 @@ fn bad_weights_are_rejected_with_line_numbers() {
         ("a +3\n", 1),
         ("a 9007199254740993\n", 1),
         ("a\n", 1),
-        ("a 1\n 3\n", 2),
         ("a;;b 1\n", 1),
         ("a; 1\n", 1),
     ] {
@@ -119,6 +118,16 @@ fn invalid_utf8_is_an_error_not_a_panic() {
 }
 
 #[test]
+fn empty_stack_lines_count_as_unknown() {
+    let (p, t) = parse("main;f 2\n 3\n").unwrap();
+    assert_eq!(p.meta.unknown_weight, 3.0);
+    assert_eq!(
+        flamediff_stat::fold::to_folded(&p, &t),
+        "[unknown] 3\nmain;f 2\n"
+    );
+}
+
+#[test]
 fn unknown_leaf_weight_is_reported() {
     let (p, _) = parse("main;[unknown] 3\nmain;f 1\n").unwrap();
     assert_eq!(p.meta.unknown_weight, 3.0);
@@ -151,4 +160,10 @@ mod props {
             prop_assert_eq!(folded(&once), once);
         }
     }
+}
+
+#[test]
+fn py_spy_output_starting_with_an_empty_stack_is_detected_as_folded() {
+    let text = b" 1\n<module> (w.py:93);main (w.py:88) 4\n";
+    assert_eq!(flamediff_stat::detect_format(text), Format::Collapsed);
 }

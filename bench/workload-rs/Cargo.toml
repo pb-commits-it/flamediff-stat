@@ -1,0 +1,19 @@
+[package]
+name = "fds-workload"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Deterministic CPU workload used to record real profiles for flamediff-stat experiments."
+
+[workspace]
+
+[features]
+# Candidate variants: `hash_tokens` does 3.3% or 10% more mixing rounds. Each feature also changes the
+# crate metadata, so every legacy symbol hash differs from the baseline build.
+slow3 = []
+slow10 = []
+
+[profile.release]
+debug = "line-tables-only"
+strip = false
+opt-level = 3

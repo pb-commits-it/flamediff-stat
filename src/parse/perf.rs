@@ -1,0 +1,511 @@
+//! Text output of `perf script`.
+//!
+//! Supported captures: `perf record -g` (frame pointer, `--call-graph dwarf` or `lbr`) followed by
+//! `perf script` with the default fields, or with `-F` selecting a subset of
+//! `comm,pid,tid,cpu,time,period,event,ip,sym,dso,symoff`. `perf script --no-inline` is
+//! recommended: with inline expansion perf sometimes prints the inlined chain *instead of* the
+//! physical symbol, which names the same function two ways. Inlined lines are collapsed to one
+//! frame per address by default (see [`PerfOptions::keep_inlined`]).
+//!
+//! A sample block is a non-indented header line followed by indented frame lines (leaf first) and
+//! ends at a blank line or end of input. Header: `comm pid[/tid] [cpu] time: [period] event: ...`.
+//! The event is the first `name:` token after the time (or the last `name:` token when there is no
+//! time field); the period is the integer token right before it. Frame line: optional hex address,
+//! symbol (may contain spaces), optional `(dso)`, optional ` (inlined)` marker.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::error::Error;
+use crate::profile::{FrameId, FrameTable, Profile, UNKNOWN_FRAME};
+use crate::{Format, ParseOptions};
+
+/// How perf samples are weighted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PerfWeight {
+    /// Each sample counts 1.
+    #[default]
+    Samples,
+    /// Each sample counts its period (e.g. cycles); a sample without a period is an error.
+    Period,
+}
+
+/// Options specific to `perf script` input.
+#[derive(Clone, Debug)]
+pub struct PerfOptions {
+    /// Sample weighting.
+    pub weight: PerfWeight,
+    /// Keep only samples of this event (required when a file mixes events).
+    pub event: Option<String>,
+    /// Put the command name (`comm`) at the root of every stack, like `stackcollapse-perf.pl`.
+    pub comm_root: bool,
+    /// Keep every inlined frame line instead of one frame per address.
+    pub keep_inlined: bool,
+}
+
+impl Default for PerfOptions {
+    fn default() -> Self {
+        PerfOptions {
+            weight: PerfWeight::Samples,
+            event: None,
+            comm_root: true,
+            keep_inlined: false,
+        }
+    }
+}
+
+struct Header<'a> {
+    comm: &'a str,
+    period: Option<u64>,
+    event: Option<&'a str>,
+}
+
+fn is_time_token(t: &str) -> bool {
+    t.strip_suffix(':').is_some_and(|b| {
+        let mut parts = b.splitn(2, '.');
+        let int = parts.next().unwrap_or("");
+        let frac = parts.next();
+        !int.is_empty()
+            && int.bytes().all(|c| c.is_ascii_digit())
+            && frac.is_some_and(|f| !f.is_empty() && f.bytes().all(|c| c.is_ascii_digit()))
+    })
+}
+
+fn is_pid_token(t: &str) -> bool {
+    let mut it = t.splitn(2, '/');
+    let a = it.next().unwrap_or("");
+    let ok = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    ok(a) && it.next().is_none_or(ok)
+}
+
+fn is_event_token(t: &str) -> bool {
+    t.len() > 1 && t.ends_with(':') && !is_time_token(t) && !t.starts_with('[')
+}
+
+fn parse_header(line: &str) -> Header<'_> {
+    // Token positions, so comm (which may contain spaces) can be sliced from the original line.
+    let mut toks: Vec<(usize, &str)> = Vec::new();
+    let mut i = 0;
+    let b = line.as_bytes();
+    while i < b.len() {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let start = i;
+        while i < b.len() && !b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i > start {
+            toks.push((start, &line[start..i]));
+        }
+    }
+    let pid_idx = toks.iter().position(|(_, t)| is_pid_token(t));
+    let comm = match pid_idx {
+        Some(0) | None => toks.first().map_or("", |t| t.1),
+        Some(p) => line[..toks[p].0].trim_end(),
+    };
+    let time_idx = toks.iter().position(|(_, t)| is_time_token(t));
+    let after = time_idx.map_or(pid_idx.map_or(1, |p| p + 1), |t| t + 1);
+    let event_idx = if time_idx.is_some() {
+        (after..toks.len()).find(|&k| is_event_token(toks[k].1))
+    } else {
+        (after..toks.len())
+            .rev()
+            .find(|&k| is_event_token(toks[k].1))
+    };
+    let event = event_idx.map(|k| toks[k].1.trim_end_matches(':'));
+    let period = event_idx.and_then(|k| {
+        if k > after {
+            toks[k - 1].1.parse::<u64>().ok()
+        } else {
+            None
+        }
+    });
+    Header {
+        comm,
+        period,
+        event,
+    }
+}
+
+struct FrameLine<'a> {
+    addr: Option<&'a str>,
+    sym: &'a str,
+    inlined: bool,
+}
+
+fn parse_frame(line: &str) -> FrameLine<'_> {
+    let mut s = line.trim();
+    let mut inlined = false;
+    if let Some(rest) = s.strip_suffix(" (inlined)") {
+        s = rest.trim_end();
+        inlined = true;
+    }
+    let mut addr = None;
+    if let Some((first, rest)) = s.split_once(|c: char| c.is_ascii_whitespace()) {
+        if !first.is_empty() && first.bytes().all(|c| c.is_ascii_hexdigit()) {
+            addr = Some(first);
+            s = rest.trim_start();
+        }
+    } else if !s.is_empty() && s.bytes().all(|c| c.is_ascii_hexdigit()) && s.len() >= 4 {
+        // Address only (no symbol field).
+        return FrameLine {
+            addr: Some(s),
+            sym: UNKNOWN_FRAME,
+            inlined,
+        };
+    }
+    if !inlined && s.ends_with(')') {
+        if let Some(open) = s.rfind(" (") {
+            s = s[..open].trim_end();
+        } else if s.starts_with('(') {
+            // Only a dso: `(/lib/libc.so.6)`.
+            s = "";
+        }
+    }
+    if s.is_empty() {
+        s = UNKNOWN_FRAME;
+    }
+    FrameLine {
+        addr,
+        sym: s,
+        inlined,
+    }
+}
+
+/// Lines like `  src/main.rs:42` printed by `-F +srcline` under a frame.
+fn is_srcline(trimmed: &str) -> bool {
+    match trimmed.rsplit_once(':') {
+        Some((file, line)) => {
+            !file.is_empty()
+                && !file.contains(char::is_whitespace)
+                && !line.is_empty()
+                && line.bytes().all(|c| c.is_ascii_digit())
+        }
+        None => false,
+    }
+}
+
+pub(crate) fn parse(
+    source: &str,
+    bytes: &[u8],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    let p = &opts.perf;
+    let text = std::str::from_utf8(bytes).map_err(|e| {
+        let line = bytes[..e.valid_up_to()]
+            .iter()
+            .filter(|&&b| b == b'\n')
+            .count() as u64
+            + 1;
+        Error::parse(source, Some(line), "invalid UTF-8")
+    })?;
+    let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
+
+    let mut profile = Profile::new(source, Format::PerfScript, String::new(), bytes);
+    let mut seen_event: Option<String> = None;
+    let mut leaf_first: Vec<FrameId> = Vec::new();
+    let mut root_first: Vec<FrameId> = Vec::new();
+    let mut group: Vec<FrameLine<'_>> = Vec::new();
+    let mut in_block = false;
+    let mut keep_block = false;
+    let mut block_line = 0u64;
+    let mut block_weight = 0.0;
+    let mut block_comm = "";
+
+    let finish = |profile: &mut Profile,
+                  leaf_first: &mut Vec<FrameId>,
+                  root_first: &mut Vec<FrameId>,
+                  table: &mut FrameTable,
+                  comm: &str,
+                  weight: f64,
+                  line: u64|
+     -> Result<(), Error> {
+        root_first.clear();
+        if p.comm_root {
+            let c = if comm.is_empty() { UNKNOWN_FRAME } else { comm };
+            root_first.push(table.intern_raw(source, c)?);
+        }
+        root_first.extend(leaf_first.iter().rev());
+        if root_first.is_empty() {
+            root_first.push(unknown);
+        }
+        profile.add(root_first, weight, Some(unknown), Some(line))?;
+        leaf_first.clear();
+        Ok(())
+    };
+
+    let mut inline_only: HashSet<FrameId> = HashSet::new();
+    let mut physical: HashSet<FrameId> = HashSet::new();
+    let mut flush_group = |group: &mut Vec<FrameLine<'_>>,
+                           leaf_first: &mut Vec<FrameId>,
+                           table: &mut FrameTable|
+     -> Result<(), Error> {
+        if group.is_empty() {
+            return Ok(());
+        }
+        let push = |leaf_first: &mut Vec<FrameId>, table: &mut FrameTable, sym: &str| {
+            if leaf_first.len() >= opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
+            }
+            leaf_first.push(table.intern_raw(source, sym)?);
+            Ok(())
+        };
+        if p.keep_inlined {
+            for f in group.iter() {
+                push(leaf_first, table, f.sym)?;
+            }
+        } else {
+            match group.iter().find(|f| !f.inlined) {
+                Some(f) => {
+                    push(leaf_first, table, f.sym)?;
+                    physical.extend(leaf_first.last());
+                }
+                None => {
+                    // Only inlined lines: the last one is the enclosing function (debuginfo name).
+                    let sym = group.last().map_or(UNKNOWN_FRAME, |f| f.sym);
+                    push(leaf_first, table, sym)?;
+                    inline_only.extend(leaf_first.last());
+                }
+            }
+        }
+        group.clear();
+        Ok(())
+    };
+
+    for (idx, raw) in text.split('\n').enumerate() {
+        let line_no = idx as u64 + 1;
+        let line = raw.strip_suffix('\r').unwrap_or(raw);
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if in_block {
+                flush_group(&mut group, &mut leaf_first, table)?;
+                if keep_block {
+                    finish(
+                        &mut profile,
+                        &mut leaf_first,
+                        &mut root_first,
+                        table,
+                        block_comm,
+                        block_weight,
+                        block_line,
+                    )?;
+                }
+                leaf_first.clear();
+                in_block = false;
+            }
+            continue;
+        }
+        let indented = line.starts_with([' ', '\t']);
+        if indented {
+            if !in_block {
+                return Err(Error::parse(
+                    source,
+                    Some(line_no),
+                    "frame line outside of a sample block",
+                ));
+            }
+            if !keep_block {
+                continue;
+            }
+            let f = parse_frame(line);
+            if f.addr.is_none() && !f.inlined && is_srcline(trimmed) && !group.is_empty() {
+                continue;
+            }
+            let same_addr = match (group.last(), f.addr) {
+                (Some(prev), Some(a)) => prev.addr == Some(a),
+                _ => false,
+            };
+            if !same_addr {
+                flush_group(&mut group, &mut leaf_first, table)?;
+            }
+            group.push(f);
+            continue;
+        }
+        // Non-indented: a new header (implicitly ends a block that had no blank line).
+        if in_block {
+            flush_group(&mut group, &mut leaf_first, table)?;
+            if keep_block {
+                finish(
+                    &mut profile,
+                    &mut leaf_first,
+                    &mut root_first,
+                    table,
+                    block_comm,
+                    block_weight,
+                    block_line,
+                )?;
+            }
+            leaf_first.clear();
+            in_block = false;
+        }
+        if trimmed.starts_with("PERF_RECORD_") || trimmed.starts_with('#') {
+            profile.meta.skipped_records += 1;
+            continue;
+        }
+        let h = parse_header(line);
+        let event = h.event.unwrap_or("samples");
+        in_block = true;
+        block_line = line_no;
+        block_comm = h.comm;
+        if let Some(want) = &p.event {
+            if event != want {
+                keep_block = false;
+                profile.meta.skipped_records += 1;
+                continue;
+            }
+        } else {
+            match &seen_event {
+                None => seen_event = Some(event.to_string()),
+                Some(e) if e != event => {
+                    return Err(Error::parse(
+                        source,
+                        Some(line_no),
+                        format!(
+                            "more than one event ({} and {}); select one with --perf-event",
+                            crate::report::sanitize(e),
+                            crate::report::sanitize(event)
+                        ),
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        if seen_event.is_none() {
+            seen_event = Some(event.to_string());
+        }
+        keep_block = true;
+        block_weight = match p.weight {
+            PerfWeight::Samples => 1.0,
+            PerfWeight::Period => match h.period {
+                Some(v) if (v as f64) <= crate::limits::MAX_EXACT_WEIGHT => v as f64,
+                Some(_) => {
+                    return Err(Error::parse(source, Some(line_no), "period exceeds 2^53"));
+                }
+                None => {
+                    return Err(Error::parse(
+                        source,
+                        Some(line_no),
+                        "sample has no period; record with the period field or use --perf-weight samples",
+                    ));
+                }
+            },
+        };
+    }
+    if in_block {
+        flush_group(&mut group, &mut leaf_first, table)?;
+        if keep_block {
+            finish(
+                &mut profile,
+                &mut leaf_first,
+                &mut root_first,
+                table,
+                block_comm,
+                block_weight,
+                block_line,
+            )?;
+        }
+    }
+    resolve_inline_names(&mut profile, table, &inline_only, &physical);
+    let event = seen_event.or_else(|| p.event.clone()).unwrap_or_default();
+    profile.meta.unit = match p.weight {
+        PerfWeight::Samples => format!("perf {event} samples"),
+        PerfWeight::Period => format!("perf {event} period"),
+    };
+    if profile.meta.records == 0 {
+        return Err(Error::parse(source, None, "no perf samples found"));
+    }
+    Ok(profile)
+}
+
+/// With inline expansion, perf sometimes prints only the inlined chain for an address, whose
+/// outermost entry is the enclosing function's short debuginfo name (`hash_tokens`) rather than
+/// its symbol (`fds_workload::hash_tokens`). Map such a name to the unique physical frame of this
+/// profile that equals it or ends with `::name`; leave it alone when there is no unique match.
+fn resolve_inline_names(
+    profile: &mut Profile,
+    table: &FrameTable,
+    inline_only: &HashSet<FrameId>,
+    physical: &HashSet<FrameId>,
+) {
+    let mut map: HashMap<FrameId, FrameId> = HashMap::new();
+    for &id in inline_only {
+        if physical.contains(&id) {
+            continue;
+        }
+        let name = table.name(id);
+        let suffix = format!("::{name}");
+        let mut found = None;
+        let mut unique = true;
+        for &ph in physical {
+            let pn = table.name(ph);
+            if pn == name || pn.ends_with(&suffix) {
+                if found.is_some() {
+                    unique = false;
+                    break;
+                }
+                found = Some(ph);
+            }
+        }
+        if let (true, Some(ph)) = (unique, found) {
+            map.insert(id, ph);
+        }
+    }
+    if map.is_empty() {
+        return;
+    }
+    let old = std::mem::take(&mut profile.stacks);
+    for (frames, w) in old {
+        let mapped: Box<[FrameId]> = frames.iter().map(|f| *map.get(f).unwrap_or(f)).collect();
+        *profile.stacks.entry(mapped).or_insert(0.0) += w;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn headers() {
+        let h = parse_header("workload-base       9 3219303.618737:    4255305 cycles:u: ");
+        assert_eq!(h.comm, "workload-base");
+        assert_eq!(h.period, Some(4_255_305));
+        assert_eq!(h.event, Some("cycles:u"));
+        let h = parse_header("Web Content 1234/1240 [003] 12.5: 250000 cpu-clock:pppH: 7f addr");
+        assert_eq!(h.comm, "Web Content");
+        assert_eq!(h.period, Some(250_000));
+        assert_eq!(h.event, Some("cpu-clock:pppH"));
+        let h = parse_header("workload-base       9    4252595 cycles:u: ");
+        assert_eq!(h.period, Some(4_252_595));
+        assert_eq!(h.event, Some("cycles:u"));
+        let h = parse_header("app 77 1.000001: cycles: ");
+        assert_eq!(h.period, None);
+        assert_eq!(h.event, Some("cycles"));
+        let h = parse_header("app 77");
+        assert_eq!(h.event, None);
+    }
+
+    #[test]
+    fn frames() {
+        let f = parse_frame("\t    6385da8b209c _RNvCs2_3foo+0x13c (/work/workload-base)");
+        assert_eq!(f.addr, Some("6385da8b209c"));
+        assert_eq!(f.sym, "_RNvCs2_3foo+0x13c");
+        let f = parse_frame("\t ffffffff93600b90 [unknown] ([unknown])");
+        assert_eq!(f.sym, "[unknown]");
+        let f = parse_frame("\t 7f operator new(unsigned long)+0x1c (/usr/lib/libstdc++.so.6)");
+        assert_eq!(f.sym, "operator new(unsigned long)+0x1c");
+        let f = parse_frame("\t 7f hash_tokens+0x13c (inlined)");
+        assert!(f.inlined);
+        assert_eq!(f.sym, "hash_tokens+0x13c");
+        let f = parse_frame("\t 6385da8b1c51 main");
+        assert_eq!(f.sym, "main");
+        let f = parse_frame("\t 6385da8b1c51");
+        assert_eq!(f.sym, "[unknown]");
+        let f = parse_frame("\t 6385da8b1c51 (/lib/libc.so.6)");
+        assert_eq!(f.sym, "[unknown]");
+    }
+}

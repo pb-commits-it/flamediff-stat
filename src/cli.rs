@@ -8,6 +8,8 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use flamediff_stat::normalize::NormalizeOptions;
+use flamediff_stat::parse::perf::{PerfOptions, PerfWeight};
+use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
 use flamediff_stat::{
     Error, Format, FrameTable, Limits, ParseOptions, Profile, fold, parse_profile,
 };
@@ -49,6 +51,12 @@ enum FormatArg {
     Pprof,
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum PerfWeightArg {
+    Samples,
+    Period,
+}
+
 #[derive(Args, Debug)]
 struct InputArgs {
     /// Input format.
@@ -75,6 +83,24 @@ struct InputArgs {
     /// Unit label for folded inputs.
     #[arg(long, value_name = "NAME")]
     unit: Option<String>,
+    /// perf: weight each sample by 1 (`samples`) or by its period (`period`).
+    #[arg(long, value_enum, default_value = "samples")]
+    perf_weight: PerfWeightArg,
+    /// perf: keep only samples of this event (required when a file mixes events).
+    #[arg(long, value_name = "EVENT")]
+    perf_event: Option<String>,
+    /// perf: do not put the command name at the root of each stack.
+    #[arg(long)]
+    perf_no_comm: bool,
+    /// perf: keep every inlined frame line (default: one frame per address).
+    #[arg(long)]
+    perf_keep_inlined: bool,
+    /// pprof: sample type by name (e.g. `cpu`) or index (default: default_sample_type, else last).
+    #[arg(long, value_name = "NAME|INDEX")]
+    pprof_sample_type: Option<String>,
+    /// Maximum bytes after decompressing one gzip input.
+    #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_decompressed_bytes)]
+    max_decompressed_bytes: u64,
     /// Maximum bytes read from one input.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_input_bytes)]
     max_input_bytes: u64,
@@ -118,11 +144,30 @@ impl InputArgs {
             max_total_input_bytes: self.max_total_input_bytes,
             max_stack_depth: self.max_stack_depth,
             max_unique_frames: self.max_unique_frames,
+            max_decompressed_bytes: self.max_decompressed_bytes,
             ..Limits::default()
+        };
+        let perf = PerfOptions {
+            weight: match self.perf_weight {
+                PerfWeightArg::Samples => PerfWeight::Samples,
+                PerfWeightArg::Period => PerfWeight::Period,
+            },
+            event: self.perf_event.clone(),
+            comm_root: !self.perf_no_comm,
+            keep_inlined: self.perf_keep_inlined,
+        };
+        let sample_type = match &self.pprof_sample_type {
+            None => SampleTypeSelect::Default,
+            Some(s) => match s.parse::<usize>() {
+                Ok(i) => SampleTypeSelect::Index(i),
+                Err(_) => SampleTypeSelect::Name(s.clone()),
+            },
         };
         ParseOptions {
             limits,
             unit: self.unit.clone(),
+            perf,
+            pprof: PprofOptions { sample_type },
         }
     }
 }

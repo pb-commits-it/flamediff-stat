@@ -4,6 +4,8 @@
 //! whitespace-separated token and must be a plain non-negative decimal (`12`, `0.5`; no sign,
 //! exponent, `nan` or `inf`) no larger than 2^53. Frames may contain spaces but not be empty.
 //! `#` comment lines and blank lines are skipped, `\r\n` is accepted, duplicate stacks are summed.
+//! A line with an empty stack (` 3`, written by py-spy for samples outside Python code) counts as
+//! one `[unknown]` frame.
 
 use crate::error::Error;
 use crate::limits::MAX_EXACT_WEIGHT;
@@ -36,10 +38,12 @@ pub(crate) fn parse(
         let stack = line[..split].trim_end_matches([' ', '\t']);
         let weight =
             parse_weight(&line[split + 1..]).map_err(|m| Error::parse(source, Some(line_no), m))?;
-        if stack.is_empty() {
-            return Err(Error::parse(source, Some(line_no), "empty stack"));
-        }
         frames.clear();
+        if stack.is_empty() {
+            // py-spy writes samples taken outside any Python frame as ` <weight>`.
+            profile.add(&[unknown], weight, Some(unknown), Some(line_no))?;
+            continue;
+        }
         for frame in stack.split(';') {
             if frame.is_empty() {
                 return Err(Error::parse(source, Some(line_no), "empty frame name"));
