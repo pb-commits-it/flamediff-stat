@@ -5,6 +5,9 @@ set -euo pipefail
 if [ -d "${HOME:-}/.cargo/bin" ]; then
   export PATH="${HOME}/.cargo/bin:${PATH}"
 fi
+if [ -n "${NODE_DIR:-}" ] && [ -d "${NODE_DIR}/bin" ]; then
+  export PATH="${NODE_DIR}/bin:${PATH}"
+fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
@@ -43,6 +46,11 @@ PY
 
 echo "==> [security] cargo audit (RustSec advisory DB)"
 "${CARGO_AUDIT}" audit --deny warnings
+
+if [ -f "${ROOT}/tools/ui/package-lock.json" ]; then
+  echo "==> [security] npm audit (tools/ui; --omit=dev --audit-level=high)"
+  (cd "${ROOT}/tools/ui" && npm audit --omit=dev --audit-level=high)
+fi
 
 echo "==> [security] static checks: private-key headers, home-directory paths, external references in SVG"
 python3 - "${ROOT}" <<'PY'

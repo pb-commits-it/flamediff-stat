@@ -1,0 +1,12 @@
+{
+  "name": "flamediff-stat-ui-verify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless checks for the SVG gallery page and the SVGs (axe, overflow, Lighthouse, fonts, label headroom).",
+  "license": "MIT",
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "lighthouse": "13.9.1"
+  }
+}

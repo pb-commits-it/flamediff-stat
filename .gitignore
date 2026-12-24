@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .DS_Store
 /bench/out/
+/tools/ui/node_modules/

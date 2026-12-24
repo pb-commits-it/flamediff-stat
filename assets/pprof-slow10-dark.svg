@@ -1,0 +1,517 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 536" width="100%" role="img" aria-labelledby="fd-title fd-desc" font-family="'FD Mono', 'DejaVu Sans Mono', ui-monospace, monospace">
+<title id="fd-title">1 regression origin, 0 improvement origins in 58 tested paths</title>
+<desc id="fd-desc">1 regression origin, 0 improvement origins in 58 tested paths. regression +2.6% main.hashTokens › main.mix (origin). </desc>
+<style>
+@font-face{font-family:'FD Mono';font-weight:400;src:url(data:font/woff2;base64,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) format('woff2')}
+@font-face{font-family:'FD Mono';font-weight:600;src:url(data:font/woff2;base64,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) format('woff2')}
+svg{--paper:#0A1834;--ink:#E9E6DD;--ink3:#9FA8BC;--rule:#3A4766;--rl:#FF9680;--bl:#88AEFF;--n0:#14284F;--n0t:#E9E6DD;--n1:#1B315C;--n1t:#E9E6DD;--ra:#252035;--rat:#E9E6DD;--ba:#172748;--bat:#E9E6DD;--r0:#432937;--r0t:#E9E6DD;--r1:#6A3539;--r1t:#E9E6DD;--r2:#8E3F3B;--r2t:#E9E6DD;--r3:#EE5C40;--r3t:#0A1834;--b0:#23365D;--b0t:#E9E6DD;--b1:#344A77;--b1t:#E9E6DD;--b2:#435C8F;--b2t:#E9E6DD;--b3:#7598E1;--b3t:#0A1834;}
+.bg{fill:var(--paper)}.h{fill:var(--ink);font-size:15px;font-weight:600}.m{fill:var(--ink3);font-size:11px}.k{fill:var(--ink3);font-size:10px;letter-spacing:.06em}.rule{stroke:var(--rule);stroke-width:1}.f text{font-size:11px;pointer-events:none}.f rect{stroke:var(--paper);stroke-width:.5}.reg rect{stroke:var(--rl);stroke-width:1.5}.imp rect{stroke:var(--bl);stroke-width:1.5;stroke-dasharray:3 2}.t{font-size:11px;fill:var(--ink)}.t2{font-size:11px;fill:var(--ink3)}.num{font-variant-numeric:tabular-nums}.n0 rect{fill:var(--n0)}.n0 text{fill:var(--n0t)}.n1 rect{fill:var(--n1)}.n1 text{fill:var(--n1t)}.ra rect{fill:var(--ra)}.ra text{fill:var(--rat)}.ba rect{fill:var(--ba)}.ba text{fill:var(--bat)}.r0 rect{fill:var(--r0)}.r0 text{fill:var(--r0t)}.r1 rect{fill:var(--r1)}.r1 text{fill:var(--r1t)}.r2 rect{fill:var(--r2)}.r2 text{fill:var(--r2t)}.r3 rect{fill:var(--r3)}.r3 text{fill:var(--r3t)}.b0 rect{fill:var(--b0)}.b0 text{fill:var(--b0t)}.b1 rect{fill:var(--b1)}.b1 text{fill:var(--b1t)}.b2 rect{fill:var(--b2)}.b2 text{fill:var(--b2t)}.b3 rect{fill:var(--b3)}.b3 text{fill:var(--b3t)}
+</style>
+<rect class="bg" x="0" y="0" width="1200" height="536"/>
+<text class="h" x="24" y="40">1 regression origin, 0 improvement origins in 58 tested paths</text>
+<text class="m num" x="24" y="62">baseline 20 runs · candidate 20 runs · pprof cpu/nanoseconds · total +2.1% · Mann-Whitney U, BH q&lt;=0.01, HL 95% CI, min change 0.50%</text>
+<line class="rule" x1="24" y1="76.5" x2="1176" y2="76.5"/>
+<g aria-hidden="true">
+<g class="f n0"><title>all
+mean per run: baseline 4,307,644,945 · candidate 4,396,679,131 (+2.1%)
+unchanged · HL shift +2.1% of total, 95% CI [−1.1%, +5.0%] · p 2.04e-1 · q 8.43e-1</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">all</text></g>
+<g class="f n1"><title>runtime.main
+mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
+unchanged · HL shift +2.2% of total, 95% CI [−0.9%, +4.8%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="114.0" width="1086.24" height="17"/><text x="27.00" y="126.5">runtime.main</text></g>
+<g class="f n0"><title>runtime.main › main.main
+mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
+unchanged · HL shift +2.2% of total, 95% CI [−1.0%, +5.0%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="132.0" width="1086.24" height="17"/><text x="27.00" y="144.5">main.main</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round
+mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
+unchanged · HL shift +2.2% of total, 95% CI [−0.9%, +4.9%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="150.0" width="1086.24" height="17"/><text x="27.00" y="162.5">main.round</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.generate
+mean per run: baseline 232,092,505 · candidate 241,549,244 (+4.1%)
+unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.5%] · p 9.43e-2 · q 7.77e-1</title><rect x="24.00" y="168.0" width="62.69" height="17"/><text x="27.00" y="180.5">…nerate</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.generate › main.(*rng).next
+mean per run: baseline 38,933,593 · candidate 43,963,773 (+12.9%)
+unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 3.64e-1 · q 9.78e-1</title><rect x="24.00" y="186.0" width="10.97" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.generate › runtime.makeslice
+mean per run: baseline 5,331,991 · candidate 6,237,423 (+17.0%)
+not tested (below --min-weight)</title><rect x="34.97" y="186.0" width="1.53" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.generate › runtime.makeslice › runtime.mallocgc
+mean per run: baseline 5,331,991 · candidate 6,237,423 (+17.0%)
+not tested (below --min-weight)</title><rect x="34.97" y="204.0" width="1.53" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.generate › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge
+mean per run: baseline 5,130,784 · candidate 6,036,216 (+17.6%)
+not tested (below --min-weight)</title><rect x="34.97" y="222.0" width="1.48" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues
+mean per run: baseline 1,935,713,868 · candidate 1,932,595,156 (−0.2%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.9%] · p 7.33e-1 · q 9.80e-1</title><rect x="86.69" y="168.0" width="511.96" height="17"/><text x="89.69" y="180.5">main.sortValues</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice
+mean per run: baseline 1,933,903,003 · candidate 1,931,589,120 (−0.1%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +1.0%] · p 7.43e-1 · q 9.80e-1</title><rect x="86.69" y="186.0" width="511.59" height="17"/><text x="89.69" y="198.5">sort.Slice</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func
+mean per run: baseline 1,932,997,570 · candidate 1,930,784,291 (−0.1%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +1.0%] · p 7.43e-1 · q 9.80e-1</title><rect x="86.69" y="204.0" width="511.36" height="17"/><text x="89.69" y="216.5">sort.pdqsort_func</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 382,394,284 · candidate 382,696,094 (+0.1%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.63e-1 · q 9.95e-1</title><rect x="86.69" y="222.0" width="101.26" height="17"/><text x="89.69" y="234.5">…rtition_func</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 116,599,572 · candidate 120,724,320 (+3.5%)
+unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 4.09e-1 · q 9.78e-1</title><rect x="86.69" y="240.0" width="31.41" height="17"/><text x="89.69" y="252.5">…c1</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 23,843,053 · candidate 22,233,396 (−6.8%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.0%] · p 3.83e-1 · q 9.78e-1</title><rect x="118.09" y="240.0" width="6.10" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 1,546,880,954 · candidate 1,544,667,674 (−0.1%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.8%] · p 7.63e-1 · q 9.80e-1</title><rect x="187.94" y="222.0" width="409.16" height="17"/><text x="190.94" y="234.5">sort.pdqsort_func</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 378,772,554 · candidate 379,778,590 (+0.3%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.84e-1 · q 9.95e-1</title><rect x="187.94" y="240.0" width="100.39" height="17"/><text x="190.94" y="252.5">…rtition_func</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 116,498,969 · candidate 109,959,735 (−5.6%)
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.1%] · p 1.80e-1 · q 8.01e-1</title><rect x="187.94" y="258.0" width="29.97" height="17"/><text x="190.94" y="270.5">…c1</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 24,346,071 · candidate 20,321,927 (−16.5%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 1.13e-1 · q 7.77e-1</title><rect x="217.92" y="258.0" width="5.91" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
+mean per run: baseline 12,474,846 · candidate 11,670,018 (−6.5%)
+not tested (below --min-weight)</title><rect x="288.34" y="240.0" width="3.20" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func
+mean per run: baseline 7,746,477 · candidate 6,740,441 (−13.0%)
+not tested (below --min-weight)</title><rect x="288.34" y="258.0" width="1.92" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func
+mean per run: baseline 7,444,666 · candidate 6,539,234 (−12.2%)
+not tested (below --min-weight)</title><rect x="288.34" y="276.0" width="1.85" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func › sort.order2_func
+mean per run: baseline 4,929,576 · candidate 4,828,973 (−2.0%)
+not tested (below --min-weight)</title><rect x="288.34" y="294.0" width="1.29" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 5,935,612 · candidate 5,835,009 (−1.7%)
+not tested (below --min-weight)</title><rect x="291.53" y="240.0" width="1.56" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 1,140,341,806 · candidate 1,138,832,752 (−0.1%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.1%, +0.8%] · p 6.44e-1 · q 9.78e-1</title><rect x="293.09" y="240.0" width="301.64" height="17"/><text x="296.09" y="252.5">sort.pdqsort_func</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 334,205,159 · candidate 332,796,709 (−0.4%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.3%] · p 5.97e-1 · q 9.78e-1</title><rect x="293.09" y="258.0" width="88.28" height="17"/><text x="296.09" y="270.5">…ition_func</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 97,887,303 · candidate 101,408,429 (+3.6%)
+unchanged · HL shift +0.1% of total, 95% CI [−0.2%, +0.3%] · p 5.96e-1 · q 9.78e-1</title><rect x="293.09" y="276.0" width="26.38" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 20,925,549 · candidate 20,120,720 (−3.8%)
+not tested (below --min-weight)</title><rect x="319.47" y="276.0" width="5.43" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
+mean per run: baseline 20,824,945 · candidate 23,641,846 (+13.5%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 2.70e-1 · q 9.21e-1</title><rect x="381.37" y="258.0" width="5.89" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func
+mean per run: baseline 9,959,756 · candidate 12,173,036 (+22.2%)
+not tested (below --min-weight)</title><rect x="381.37" y="276.0" width="2.93" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func
+mean per run: baseline 9,054,324 · candidate 12,072,432 (+33.3%)
+not tested (below --min-weight)</title><rect x="381.37" y="294.0" width="2.80" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func › sort.order2_func
+mean per run: baseline 5,432,594 · candidate 7,645,874 (+40.7%)
+not tested (below --min-weight)</title><rect x="381.37" y="312.0" width="1.73" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func
+mean per run: baseline 8,551,306 · candidate 8,048,288 (−5.9%)
+not tested (below --min-weight)</title><rect x="384.30" y="276.0" width="2.20" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func › sort.order2_func
+mean per run: baseline 5,231,387 · candidate 5,130,784 (−1.9%)
+not tested (below --min-weight)</title><rect x="384.30" y="294.0" width="1.37" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 27,967,801 · candidate 26,358,143 (−5.8%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.1%] · p 6.73e-1 · q 9.78e-1</title><rect x="387.25" y="258.0" width="7.19" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
+mean per run: baseline 8,048,288 · candidate 6,438,630 (−20.0%)
+not tested (below --min-weight)</title><rect x="387.25" y="276.0" width="1.92" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 4,929,576 · candidate 4,728,369 (−4.1%)
+not tested (below --min-weight)</title><rect x="389.17" y="276.0" width="1.28" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 736,116,541 · candidate 733,702,055 (−0.3%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.8%, +0.7%] · p 8.57e-1 · q 9.95e-1</title><rect x="394.44" y="258.0" width="194.53" height="17"/><text x="397.44" y="270.5">sort.pdqsort_func</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 233,098,541 · candidate 233,802,766 (+0.3%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.3%] · p 4.82e-1 · q 9.78e-1</title><rect x="394.44" y="276.0" width="61.79" height="17"/><text x="397.44" y="288.5">…n_func</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 70,422,520 · candidate 61,670,007 (−12.4%)
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, −0.0%] · p 1.26e-2 · q 2.44e-1</title><rect x="394.44" y="294.0" width="17.48" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 15,191,144 · candidate 16,398,387 (+7.9%)
+not tested (below --min-weight)</title><rect x="411.92" y="294.0" width="4.18" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
+mean per run: baseline 26,861,161 · candidate 27,364,179 (+1.9%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.41e-1 · q 9.95e-1</title><rect x="456.23" y="276.0" width="7.18" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func
+mean per run: baseline 11,368,207 · candidate 10,865,189 (−4.4%)
+not tested (below --min-weight)</title><rect x="456.23" y="294.0" width="2.94" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func
+mean per run: baseline 10,965,792 · candidate 10,160,964 (−7.3%)
+not tested (below --min-weight)</title><rect x="456.23" y="312.0" width="2.80" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.medianAdjacent_func › sort.median_func › sort.order2_func
+mean per run: baseline 6,237,423 · candidate 6,036,216 (−3.2%)
+not tested (below --min-weight)</title><rect x="456.23" y="330.0" width="1.62" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func
+mean per run: baseline 12,575,450 · candidate 13,380,279 (+6.4%)
+not tested (below --min-weight)</title><rect x="459.18" y="294.0" width="3.44" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func › sort.order2_func
+mean per run: baseline 7,042,252 · candidate 7,947,684 (+12.9%)
+not tested (below --min-weight)</title><rect x="459.18" y="312.0" width="1.98" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func › sort.order2_func › main.sortValues.func1
+mean per run: baseline 4,124,748 · candidate 5,030,180 (+22.0%)
+not tested (below --min-weight)</title><rect x="459.18" y="330.0" width="1.21" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 66,599,583 · candidate 66,498,980 (−0.2%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 7.94e-1 · q 9.80e-1</title><rect x="463.41" y="276.0" width="17.62" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
+mean per run: baseline 16,700,198 · candidate 20,824,945 (+24.7%)
+not tested (below --min-weight)</title><rect x="463.41" y="294.0" width="4.97" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 9,959,756 · candidate 9,557,342 (−4.0%)
+not tested (below --min-weight)</title><rect x="468.38" y="294.0" width="2.58" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 384,205,148 · candidate 380,784,626 (−0.9%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.7%, +0.6%] · p 5.78e-1 · q 9.78e-1</title><rect x="481.03" y="276.0" width="101.24" height="17"/><text x="484.03" y="288.5">…pdqsort_func</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 112,273,618 · candidate 120,824,924 (+7.6%)
+unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.4%] · p 1.18e-1 · q 7.77e-1</title><rect x="481.03" y="294.0" width="30.85" height="17"/><text x="484.03" y="306.5">…nc</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 34,808,846 · candidate 36,418,503 (+4.6%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.2%] · p 5.68e-1 · q 9.78e-1</title><rect x="481.03" y="312.0" width="9.43" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 6,941,648 · candidate 8,249,495 (+18.8%)
+not tested (below --min-weight)</title><rect x="490.45" y="312.0" width="2.01" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
+mean per run: baseline 17,102,612 · candidate 16,800,801 (−1.8%)
+not tested (below --min-weight)</title><rect x="511.88" y="294.0" width="4.49" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func
+mean per run: baseline 9,456,738 · candidate 10,965,792 (+16.0%)
+not tested (below --min-weight)</title><rect x="511.88" y="312.0" width="2.70" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func › sort.order2_func
+mean per run: baseline 5,331,991 · candidate 7,344,063 (+37.7%)
+not tested (below --min-weight)</title><rect x="511.88" y="330.0" width="1.68" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 95,171,006 · candidate 90,945,654 (−4.4%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.3%, +0.1%] · p 2.28e-1 · q 8.60e-1</title><rect x="516.36" y="294.0" width="24.63" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
+mean per run: baseline 24,446,675 · candidate 25,251,504 (+3.3%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 7.92e-1 · q 9.80e-1</title><rect x="516.36" y="312.0" width="6.58" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 14,285,711 · candidate 13,581,486 (−4.9%)
+not tested (below --min-weight)</title><rect x="522.94" y="312.0" width="3.69" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 144,265,562 · candidate 136,418,482 (−5.4%)
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.0%] · p 7.71e-2 · q 7.77e-1</title><rect x="541.00" y="294.0" width="37.15" height="17"/><text x="544.00" y="306.5">…unc</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 35,211,260 · candidate 34,406,431 (−2.3%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 8.35e-1 · q 9.95e-1</title><rect x="541.00" y="312.0" width="9.21" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
+mean per run: baseline 8,350,099 · candidate 8,450,702 (+1.2%)
+not tested (below --min-weight)</title><rect x="541.00" y="330.0" width="2.22" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
+mean per run: baseline 5,533,198 · candidate 4,828,973 (−12.7%)
+not tested (below --min-weight)</title><rect x="550.21" y="312.0" width="1.37" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 66,700,187 · candidate 59,054,313 (−11.5%)
+unchanged · HL shift −0.2% of total, 95% CI [−0.3%, −0.0%] · p 1.74e-2 · q 2.53e-1</title><rect x="551.58" y="312.0" width="16.64" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
+mean per run: baseline 18,008,044 · candidate 16,197,180 (−10.1%)
+not tested (below --min-weight)</title><rect x="551.58" y="330.0" width="4.53" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › internal/reflectlite.Swapper.func5
+mean per run: baseline 9,356,135 · candidate 8,853,117 (−5.4%)
+not tested (below --min-weight)</title><rect x="556.11" y="330.0" width="2.41" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
+mean per run: baseline 31,488,927 · candidate 32,997,981 (+4.8%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 4.71e-1 · q 9.78e-1</title><rect x="568.22" y="312.0" width="8.53" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
+mean per run: baseline 5,030,180 · candidate 4,929,576 (−2.0%)
+not tested (below --min-weight)</title><rect x="568.22" y="330.0" width="1.32" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
+mean per run: baseline 21,529,170 · candidate 22,333,999 (+3.7%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 6.32e-1 · q 9.78e-1</title><rect x="569.54" y="330.0" width="5.81" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
+mean per run: baseline 4,728,369 · candidate 6,338,027 (+34.0%)
+not tested (below --min-weight)</title><rect x="569.54" y="348.0" width="1.46" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partitionEqual_func
+mean per run: baseline 3,923,540 · candidate 4,828,973 (+23.1%)
+not tested (below --min-weight)</title><rect x="578.14" y="294.0" width="1.16" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partitionEqual_func
+mean per run: baseline 11,167,000 · candidate 11,569,414 (+3.6%)
+not tested (below --min-weight)</title><rect x="582.27" y="276.0" width="3.01" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partitionEqual_func
+mean per run: baseline 11,770,621 · candidate 14,185,108 (+20.5%)
+not tested (below --min-weight)</title><rect x="588.97" y="258.0" width="3.44" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partitionEqual_func
+mean per run: baseline 6,639,838 · candidate 5,533,198 (−16.7%)
+not tested (below --min-weight)</title><rect x="594.73" y="240.0" width="1.61" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.deltaEncode
+mean per run: baseline 155,834,976 · candidate 145,774,616 (−6.5%)
+unchanged · HL shift −0.2% of total, 95% CI [−0.5%, +0.0%] · p 1.63e-1 · q 7.87e-1</title><rect x="598.65" y="168.0" width="39.92" height="17"/><text x="601.65" y="180.5">…ode</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.deltaEncode › runtime.growslice
+mean per run: baseline 19,416,495 · candidate 18,108,648 (−6.7%)
+not tested (below --min-weight)</title><rect x="598.65" y="186.0" width="4.97" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.deltaEncode › runtime.growslice › runtime.mallocgc
+mean per run: baseline 8,853,117 · candidate 9,054,324 (+2.3%)
+not tested (below --min-weight)</title><rect x="598.65" y="204.0" width="2.37" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.deltaEncode › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge
+mean per run: baseline 7,042,252 · candidate 6,941,648 (−1.4%)
+not tested (below --min-weight)</title><rect x="598.65" y="222.0" width="1.85" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.deltaEncode › runtime.growslice › runtime.memmove
+mean per run: baseline 7,847,081 · candidate 7,042,252 (−10.3%)
+not tested (below --min-weight)</title><rect x="601.02" y="204.0" width="1.97" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.checksum
+mean per run: baseline 71,126,745 · candidate 67,203,205 (−5.5%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 2.37e-1 · q 8.60e-1</title><rect x="638.57" y="168.0" width="18.31" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize
+mean per run: baseline 673,239,291 · candidate 659,657,805 (−2.0%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1</title><rect x="656.87" y="168.0" width="176.41" height="17"/><text x="659.87" y="180.5">main.tokenize</text></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc
+mean per run: baseline 673,239,291 · candidate 659,657,805 (−2.0%)
+unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1</title><rect x="656.87" y="186.0" width="176.41" height="17"/><text x="659.87" y="198.5">bytes.FieldsFunc</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › main.tokenize.func1
+mean per run: baseline 189,738,390 · candidate 184,607,606 (−2.7%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.2%] · p 5.24e-1 · q 9.78e-1</title><rect x="656.87" y="204.0" width="49.54" height="17"/><text x="659.87" y="216.5">…func1</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice
+mean per run: baseline 22,333,999 · candidate 21,730,378 (−2.7%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.1%] · p 5.95e-1 · q 9.78e-1</title><rect x="706.42" y="204.0" width="5.83" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc
+mean per run: baseline 22,132,792 · candidate 21,730,378 (−1.8%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 6.91e-1 · q 9.78e-1</title><rect x="706.42" y="222.0" width="5.81" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge
+mean per run: baseline 21,629,774 · candidate 21,629,774 (+0.0%)
+not tested (below --min-weight)</title><rect x="706.42" y="240.0" width="5.73" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.memclrNoHeapPointersChunked
+mean per run: baseline 18,008,044 · candidate 17,303,819 (−3.9%)
+not tested (below --min-weight)</title><rect x="706.42" y="258.0" width="4.67" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.memclrNoHeapPointersChunked › runtime.memclrNoHeapPointers
+mean per run: baseline 18,008,044 · candidate 17,303,819 (−3.9%)
+not tested (below --min-weight)</title><rect x="706.42" y="276.0" width="4.67" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice
+mean per run: baseline 53,722,322 · candidate 53,319,908 (−0.7%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 6.63e-1 · q 9.78e-1</title><rect x="712.25" y="204.0" width="14.17" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc
+mean per run: baseline 18,511,062 · candidate 18,309,855 (−1.1%)
+not tested (below --min-weight)</title><rect x="712.25" y="222.0" width="4.87" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge
+mean per run: baseline 13,581,486 · candidate 13,581,486 (+0.0%)
+not tested (below --min-weight)</title><rect x="712.25" y="240.0" width="3.59" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.(*mcache).allocLarge
+mean per run: baseline 7,645,874 · candidate 6,740,441 (−11.8%)
+not tested (below --min-weight)</title><rect x="712.25" y="258.0" width="1.90" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.(*mcache).allocLarge › runtime.(*mheap).alloc
+mean per run: baseline 7,042,252 · candidate 6,036,216 (−14.3%)
+not tested (below --min-weight)</title><rect x="712.25" y="276.0" width="1.73" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.(*mcache).allocLarge › runtime.(*mheap).alloc › runtime.systemstack
+mean per run: baseline 6,841,045 · candidate 6,036,216 (−11.8%)
+not tested (below --min-weight)</title><rect x="712.25" y="294.0" width="1.70" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.(*mcache).allocLarge › runtime.(*mheap).alloc › runtime.systemstack › runtime.(*mheap).alloc.func1
+mean per run: baseline 6,841,045 · candidate 6,036,216 (−11.8%)
+not tested (below --min-weight)</title><rect x="712.25" y="312.0" width="1.70" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.(*mcache).allocLarge › runtime.(*mheap).alloc › runtime.systemstack › runtime.(*mheap).alloc.func1 › runtime.(*mheap).allocSpan
+mean per run: baseline 6,438,630 · candidate 4,929,576 (−23.4%)
+not tested (below --min-weight)</title><rect x="712.25" y="330.0" width="1.50" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.gcStart
+mean per run: baseline 5,331,991 · candidate 6,438,630 (+20.8%)
+not tested (below --min-weight)</title><rect x="714.15" y="258.0" width="1.56" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.mallocgc › runtime.mallocgcLarge › runtime.gcStart › runtime.systemstack
+mean per run: baseline 5,130,784 · candidate 5,935,612 (+15.7%)
+not tested (below --min-weight)</title><rect x="714.15" y="276.0" width="1.46" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.memmove
+mean per run: baseline 26,056,332 · candidate 26,056,332 (+0.0%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.63e-1 · q 9.95e-1</title><rect x="717.12" y="222.0" width="6.90" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.memclrNoHeapPointers
+mean per run: baseline 7,947,684 · candidate 7,746,477 (−2.5%)
+not tested (below --min-weight)</title><rect x="724.02" y="222.0" width="2.08" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier
+mean per run: baseline 14,688,126 · candidate 15,593,558 (+6.2%)
+not tested (below --min-weight)</title><rect x="726.42" y="204.0" width="4.01" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier › runtime.wbBufFlush
+mean per run: baseline 10,663,982 · candidate 11,267,603 (+5.7%)
+not tested (below --min-weight)</title><rect x="726.42" y="222.0" width="2.90" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier › runtime.wbBufFlush › runtime.systemstack
+mean per run: baseline 10,563,378 · candidate 11,267,603 (+6.7%)
+not tested (below --min-weight)</title><rect x="726.42" y="240.0" width="2.89" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier › runtime.wbBufFlush › runtime.systemstack › runtime.wbBufFlush.func1
+mean per run: baseline 10,462,774 · candidate 11,167,000 (+6.7%)
+not tested (below --min-weight)</title><rect x="726.42" y="258.0" width="2.86" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier › runtime.wbBufFlush › runtime.systemstack › runtime.wbBufFlush.func1 › runtime.wbBufFlush1
+mean per run: baseline 10,362,171 · candidate 11,167,000 (+7.8%)
+not tested (below --min-weight)</title><rect x="726.42" y="276.0" width="2.85" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier › runtime.wbBufFlush › runtime.systemstack › runtime.wbBufFlush.func1 › runtime.wbBufFlush1 › runtime.findObject
+mean per run: baseline 6,941,648 · candidate 6,941,648 (+0.0%)
+not tested (below --min-weight)</title><rect x="726.42" y="294.0" width="1.84" height="17"/></g>
+<g class="f ra reg"><title>runtime.main › main.main › main.round › main.hashTokens
+mean per run: baseline 986,820,712 · candidate 1,105,633,564 (+12.0%)
+regression · HL shift +2.8% of total, 95% CI [+1.5%, +3.9%] · p 1.18e-5 · q 3.41e-4</title><rect x="833.28" y="168.0" width="276.93" height="17"/><text x="836.28" y="180.5">+2.8% main.hashTokens</text></g>
+<g class="f r2 reg"><title>runtime.main › main.main › main.round › main.hashTokens › main.mix
+mean per run: baseline 918,712,075 · candidate 1,031,991,729 (+12.3%)
+regression (origin) · HL shift +2.6% of total, 95% CI [+1.7%, +3.5%] · p 2.25e-6 · q 1.30e-4</title><rect x="833.28" y="186.0" width="258.17" height="17"/><text x="836.28" y="198.5">+2.6% main.mix</text></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.hashTokens › main.mix › runtime.asyncPreempt
+mean per run: baseline 6,841,045 · candidate 6,237,423 (−8.8%)
+not tested (below --min-weight)</title><rect x="833.28" y="204.0" width="1.73" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.hashTokens › runtime.makeslice
+mean per run: baseline 6,338,027 · candidate 5,734,405 (−9.5%)
+not tested (below --min-weight)</title><rect x="1091.45" y="186.0" width="1.60" height="17"/></g>
+<g class="f n0"><title>runtime.main › main.main › main.round › main.hashTokens › runtime.makeslice › runtime.mallocgc
+mean per run: baseline 6,338,027 · candidate 5,633,802 (−11.1%)
+not tested (below --min-weight)</title><rect x="1091.45" y="204.0" width="1.58" height="17"/></g>
+<g class="f n1"><title>runtime.main › main.main › main.round › main.hashTokens › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge
+mean per run: baseline 6,136,820 · candidate 5,231,387 (−14.8%)
+not tested (below --min-weight)</title><rect x="1091.45" y="222.0" width="1.50" height="17"/></g>
+<g class="f n1"><title>runtime.bgsweep
+mean per run: baseline 25,050,296 · candidate 22,434,603 (−10.4%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.30e-1 · q 9.95e-1</title><rect x="1110.24" y="114.0" width="6.28" height="17"/></g>
+<g class="f n0"><title>runtime.bgsweep › runtime.sweepone
+mean per run: baseline 15,191,144 · candidate 18,108,648 (+19.2%)
+not tested (below --min-weight)</title><rect x="1110.24" y="132.0" width="4.41" height="17"/></g>
+<g class="f n1"><title>runtime.bgsweep › runtime.sweepone › runtime.(*sweepLocked).sweep
+mean per run: baseline 8,853,117 · candidate 10,362,171 (+17.0%)
+not tested (below --min-weight)</title><rect x="1110.24" y="150.0" width="2.54" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker
+mean per run: baseline 190,744,426 · candidate 184,909,417 (−3.1%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.3%] · p 6.53e-1 · q 9.78e-1</title><rect x="1116.52" y="114.0" width="49.72" height="17"/><text x="1119.52" y="126.5">…orker</text></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack
+mean per run: baseline 174,748,453 · candidate 167,907,408 (−3.9%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.3%] · p 6.35e-1 · q 9.78e-1</title><rect x="1116.52" y="132.0" width="45.35" height="17"/><text x="1119.52" y="144.5">…tack</text></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2
+mean per run: baseline 174,647,850 · candidate 167,806,805 (−3.9%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.2%] · p 6.35e-1 · q 9.78e-1</title><rect x="1116.52" y="150.0" width="45.32" height="17"/><text x="1119.52" y="162.5">…unc2</text></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerIdle
+mean per run: baseline 10,160,964 · candidate 7,042,252 (−30.7%)
+not tested (below --min-weight)</title><rect x="1116.52" y="168.0" width="2.28" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerIdle › runtime.gcDrain
+mean per run: baseline 10,160,964 · candidate 7,042,252 (−30.7%)
+not tested (below --min-weight)</title><rect x="1116.52" y="186.0" width="2.28" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerIdle › runtime.gcDrain › runtime.scanobject
+mean per run: baseline 6,941,648 · candidate 4,828,973 (−30.4%)
+not tested (below --min-weight)</title><rect x="1116.52" y="204.0" width="1.56" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated
+mean per run: baseline 163,782,661 · candidate 160,462,742 (−2.0%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1</title><rect x="1118.80" y="168.0" width="42.91" height="17"/><text x="1121.80" y="180.5">…ated</text></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain
+mean per run: baseline 163,782,661 · candidate 160,462,742 (−2.0%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1</title><rect x="1118.80" y="186.0" width="42.91" height="17"/><text x="1121.80" y="198.5">…rain</text></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot
+mean per run: baseline 51,006,025 · candidate 46,478,863 (−8.9%)
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.1%] · p 3.85e-1 · q 9.78e-1</title><rect x="1118.80" y="204.0" width="12.90" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1
+mean per run: baseline 31,187,116 · candidate 28,068,404 (−10.0%)
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.0%] · p 3.63e-1 · q 9.78e-1</title><rect x="1118.80" y="222.0" width="7.84" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1 › runtime.suspendG
+mean per run: baseline 18,410,459 · candidate 16,700,198 (−9.3%)
+not tested (below --min-weight)</title><rect x="1118.80" y="240.0" width="4.65" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1 › runtime.suspendG › runtime.procyield
+mean per run: baseline 12,273,639 · candidate 13,480,882 (+9.8%)
+not tested (below --min-weight)</title><rect x="1118.80" y="258.0" width="3.41" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1 › runtime.scanstack
+mean per run: baseline 12,474,846 · candidate 10,965,792 (−12.1%)
+not tested (below --min-weight)</title><rect x="1123.45" y="240.0" width="3.10" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1 › runtime.scanstack › runtime.scanframeworker
+mean per run: baseline 6,639,838 · candidate 5,331,991 (−19.7%)
+not tested (below --min-weight)</title><rect x="1123.45" y="258.0" width="1.58" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markrootBlock
+mean per run: baseline 18,812,873 · candidate 17,404,423 (−7.5%)
+not tested (below --min-weight)</title><rect x="1126.64" y="222.0" width="4.79" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markrootBlock › runtime.scanblock
+mean per run: baseline 18,812,873 · candidate 17,404,423 (−7.5%)
+not tested (below --min-weight)</title><rect x="1126.64" y="240.0" width="4.79" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.(*gcWork).balance
+mean per run: baseline 5,935,612 · candidate 5,331,991 (−10.2%)
+not tested (below --min-weight)</title><rect x="1131.70" y="204.0" width="1.49" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.(*gcWork).balance › runtime.(*gcControllerState).enlistWorker
+mean per run: baseline 4,527,162 · candidate 4,426,558 (−2.2%)
+not tested (below --min-weight)</title><rect x="1131.70" y="222.0" width="1.19" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject
+mean per run: baseline 102,012,050 · candidate 104,527,140 (+2.5%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.2%, +0.3%] · p 6.83e-1 · q 9.78e-1</title><rect x="1133.19" y="204.0" width="27.34" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.findObject
+mean per run: baseline 14,889,333 · candidate 15,392,351 (+3.4%)
+not tested (below --min-weight)</title><rect x="1133.19" y="222.0" width="4.01" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.typePointers.next
+mean per run: baseline 40,945,665 · candidate 41,649,890 (+1.7%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1</title><rect x="1137.20" y="222.0" width="10.93" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.typePointers.next › runtime.getGCMask
+mean per run: baseline 6,036,216 · candidate 7,444,666 (+23.3%)
+not tested (below --min-weight)</title><rect x="1137.20" y="240.0" width="1.78" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.typePointers.nextFast
+mean per run: baseline 6,639,838 · candidate 6,941,648 (+4.5%)
+not tested (below --min-weight)</title><rect x="1148.13" y="222.0" width="1.80" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.greyobject
+mean per run: baseline 6,237,423 · candidate 7,042,252 (+12.9%)
+not tested (below --min-weight)</title><rect x="1149.93" y="222.0" width="1.76" height="17"/></g>
+<g class="f n0"><title>runtime.gcBgMarkWorker › runtime.gcMarkDone
+mean per run: baseline 14,889,333 · candidate 16,599,594 (+11.5%)
+not tested (below --min-weight)</title><rect x="1161.87" y="132.0" width="4.17" height="17"/></g>
+<g class="f n1"><title>runtime.gcBgMarkWorker › runtime.gcMarkDone › runtime.gcMarkTermination
+mean per run: baseline 6,740,441 · candidate 7,042,252 (+4.5%)
+not tested (below --min-weight)</title><rect x="1161.87" y="150.0" width="1.82" height="17"/></g>
+<g class="f n1"><title>runtime.bgscavenge
+mean per run: baseline 7,847,081 · candidate 7,444,666 (−5.1%)
+not tested (below --min-weight)</title><rect x="1166.24" y="114.0" width="2.02" height="17"/></g>
+<g class="f n0"><title>runtime.bgscavenge › runtime.(*scavengerState).run
+mean per run: baseline 7,847,081 · candidate 6,941,648 (−11.5%)
+not tested (below --min-weight)</title><rect x="1166.24" y="132.0" width="1.96" height="17"/></g>
+<g class="f n1"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2
+mean per run: baseline 7,645,874 · candidate 6,841,045 (−10.5%)
+not tested (below --min-weight)</title><rect x="1166.24" y="150.0" width="1.92" height="17"/></g>
+<g class="f n0"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge
+mean per run: baseline 7,545,270 · candidate 6,841,045 (−9.3%)
+not tested (below --min-weight)</title><rect x="1166.24" y="168.0" width="1.90" height="17"/></g>
+<g class="f n1"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack
+mean per run: baseline 7,444,666 · candidate 6,841,045 (−8.1%)
+not tested (below --min-weight)</title><rect x="1166.24" y="186.0" width="1.89" height="17"/></g>
+<g class="f n0"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack › runtime.(*pageAlloc).scavenge.func1
+mean per run: baseline 7,444,666 · candidate 6,841,045 (−8.1%)
+not tested (below --min-weight)</title><rect x="1166.24" y="204.0" width="1.89" height="17"/></g>
+<g class="f n1"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack › runtime.(*pageAlloc).scavenge.func1 › runtime.(*pageAlloc).scavengeOne
+mean per run: baseline 7,444,666 · candidate 6,841,045 (−8.1%)
+not tested (below --min-weight)</title><rect x="1166.24" y="222.0" width="1.89" height="17"/></g>
+<g class="f n0"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack › runtime.(*pageAlloc).scavenge.func1 › runtime.(*pageAlloc).scavengeOne › runtime.sysUnused
+mean per run: baseline 7,243,459 · candidate 6,539,234 (−9.7%)
+not tested (below --min-weight)</title><rect x="1166.24" y="240.0" width="1.82" height="17"/></g>
+<g class="f n1"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack › runtime.(*pageAlloc).scavenge.func1 › runtime.(*pageAlloc).scavengeOne › runtime.sysUnused › runtime.sysUnusedOS
+mean per run: baseline 7,243,459 · candidate 6,539,234 (−9.7%)
+not tested (below --min-weight)</title><rect x="1166.24" y="258.0" width="1.82" height="17"/></g>
+<g class="f n0"><title>runtime.bgscavenge › runtime.(*scavengerState).run › runtime.(*scavengerState).init.func2 › runtime.(*pageAlloc).scavenge › runtime.systemstack › runtime.(*pageAlloc).scavenge.func1 › runtime.(*pageAlloc).scavengeOne › runtime.sysUnused › runtime.sysUnusedOS › runtime.madvise
+mean per run: baseline 7,243,459 · candidate 6,438,630 (−11.1%)
+not tested (below --min-weight)</title><rect x="1166.24" y="276.0" width="1.81" height="17"/></g>
+<g class="f n1"><title>runtime.mcall
+mean per run: baseline 26,257,540 · candidate 25,855,125 (−1.5%)
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1</title><rect x="1168.26" y="114.0" width="6.90" height="17"/></g>
+<g class="f n0"><title>runtime.mcall › runtime.gopreempt_m
+mean per run: baseline 5,030,180 · candidate 4,929,576 (−2.0%)
+not tested (below --min-weight)</title><rect x="1168.26" y="132.0" width="1.32" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.gopreempt_m › runtime.goschedImpl
+mean per run: baseline 5,030,180 · candidate 4,929,576 (−2.0%)
+not tested (below --min-weight)</title><rect x="1168.26" y="150.0" width="1.32" height="17"/></g>
+<g class="f n0"><title>runtime.mcall › runtime.park_m
+mean per run: baseline 19,919,513 · candidate 19,919,513 (+0.0%)
+not tested (below --min-weight)</title><rect x="1169.58" y="132.0" width="5.27" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.park_m › runtime.schedule
+mean per run: baseline 19,014,080 · candidate 19,014,080 (+0.0%)
+not tested (below --min-weight)</title><rect x="1169.58" y="150.0" width="5.03" height="17"/></g>
+<g class="f n0"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable
+mean per run: baseline 17,605,630 · candidate 17,002,008 (−3.4%)
+not tested (below --min-weight)</title><rect x="1169.58" y="168.0" width="4.58" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stopm
+mean per run: baseline 5,835,009 · candidate 6,237,423 (+6.9%)
+not tested (below --min-weight)</title><rect x="1169.58" y="186.0" width="1.60" height="17"/></g>
+<g class="f n0"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stopm › runtime.mPark
+mean per run: baseline 4,627,766 · candidate 5,734,405 (+23.9%)
+not tested (below --min-weight)</title><rect x="1169.58" y="204.0" width="1.37" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stopm › runtime.mPark › runtime.notesleep
+mean per run: baseline 4,627,766 · candidate 5,734,405 (+23.9%)
+not tested (below --min-weight)</title><rect x="1169.58" y="222.0" width="1.37" height="17"/></g>
+<g class="f n0"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stopm › runtime.mPark › runtime.notesleep › runtime.futexsleep
+mean per run: baseline 4,426,558 · candidate 5,533,198 (+25.0%)
+not tested (below --min-weight)</title><rect x="1169.58" y="240.0" width="1.32" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stopm › runtime.mPark › runtime.notesleep › runtime.futexsleep › runtime.futex
+mean per run: baseline 4,225,351 · candidate 5,432,594 (+28.6%)
+not tested (below --min-weight)</title><rect x="1169.58" y="258.0" width="1.28" height="17"/></g>
+<g class="f n1"><title>runtime.mcall › runtime.park_m › runtime.schedule › runtime.findRunnable › runtime.stealWork
+mean per run: baseline 5,331,991 · candidate 4,325,955 (−18.9%)
+not tested (below --min-weight)</title><rect x="1171.18" y="186.0" width="1.28" height="17"/></g>
+</g>
+<g class="legend"><g class="f r2 reg"><rect x="24" y="378" width="22" height="12"/></g><text class="t2" x="54" y="388">regression origin (solid outline)</text><g class="f ra reg"><rect x="295.79999999999995" y="378" width="22" height="12"/></g><text class="t2" x="325.79999999999995" y="388">its callers</text><g class="f b2 imp"><rect x="422.4" y="378" width="22" height="12"/></g><text class="t2" x="452.4" y="388">improvement origin (dashed)</text><g class="f n0"><rect x="654.5999999999999" y="378" width="22" height="12"/></g><text class="t2" x="684.5999999999999" y="388">no significant change</text><text class="t2" x="847.1999999999999" y="388">shade: origin changed &lt;5%, &lt;10%, &lt;20%, 20%+</text></g>
+<line class="rule" x1="24" y1="407.5" x2="1176" y2="407.5"/>
+<text class="k" x="24" y="430">ROLE</text><text class="k" x="134" y="430">CHANGE</text><text class="k" x="220" y="430">95% CI (HL)</text><text class="k" x="364" y="430">Q</text><text class="k" x="444" y="430">PATH (CALLER › FRAME)</text>
+<text class="t num" x="24" y="450">origin</text><text class="t num" x="134" y="450">+2.6%</text><text class="t num" x="220" y="450">[+1.7%, +3.5%]</text><text class="t num" x="364" y="450">1.3e-4</text><text class="t" x="444" y="450">main.hashTokens › main.mix</text>
+<text class="t2" x="24" y="467">callers</text><text class="t2" x="134" y="467">1 enclosing path changed with this origin (light tint above; all in --json)</text>
+<text class="t2" x="24" y="518">origin: flagged callees explain &lt; half its change · width: mean inclusive weight (40 runs) · 2044 frames &lt; 0.1% hidden (0 flagged)</text>
+</svg>
