@@ -190,6 +190,36 @@ impl Profile {
         }
     }
 
+    /// Build a profile from already interned stacks (root first). Weights must be finite and
+    /// non-negative. The content hash covers `source` and the stacks, so two calls differ when
+    /// either differs.
+    pub fn from_stacks(
+        source: &str,
+        format: Format,
+        unit: &str,
+        stacks: &[(Vec<FrameId>, f64)],
+    ) -> Result<Profile, Error> {
+        let mut key = source.as_bytes().to_vec();
+        for (frames, w) in stacks {
+            for f in frames {
+                key.extend_from_slice(&f.to_le_bytes());
+            }
+            key.extend_from_slice(&w.to_le_bytes());
+        }
+        let mut p = Profile::new(source, format, unit.to_string(), &key);
+        for (frames, w) in stacks {
+            if !w.is_finite() || *w < 0.0 {
+                return Err(Error::parse(
+                    source,
+                    None,
+                    "weight must be finite and non-negative",
+                ));
+            }
+            p.add(frames, *w, None, None)?;
+        }
+        Ok(p)
+    }
+
     /// Add one stack record. `weight` must already be validated as finite and non-negative.
     pub(crate) fn add(
         &mut self,

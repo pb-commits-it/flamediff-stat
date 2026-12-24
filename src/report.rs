@@ -12,3 +12,320 @@ pub fn sanitize(s: &str) -> String {
     }
     out
 }
+
+use std::fmt::Write as _;
+
+use crate::compare::{Comparison, PathStat, Verdict};
+use crate::profile::FrameTable;
+
+fn pct(v: f64) -> String {
+    if v.is_nan() {
+        "-".into()
+    } else {
+        format!("{:+.2}%", v * 100.0)
+    }
+}
+
+fn pval(p: f64) -> String {
+    if p >= 0.001 {
+        format!("{p:.3}")
+    } else {
+        format!("{p:.1e}")
+    }
+}
+
+/// Number with thousands separators (integers) or 3 significant decimals.
+pub fn human(v: f64) -> String {
+    if v.is_nan() {
+        return "-".into();
+    }
+    if v.abs() >= 1000.0 || v.fract() == 0.0 {
+        let s = format!("{:.0}", v.abs());
+        let mut out = String::new();
+        for (i, c) in s.chars().enumerate() {
+            if i > 0 && (s.len() - i) % 3 == 0 {
+                out.push(',');
+            }
+            out.push(c);
+        }
+        if v < 0.0 { format!("-{out}") } else { out }
+    } else {
+        format!("{v:.3}")
+    }
+}
+
+fn shorten(s: &str, max: usize) -> String {
+    let n = s.chars().count();
+    if n <= max {
+        return s.to_string();
+    }
+    let keep = max.saturating_sub(1);
+    let tail: String = s.chars().skip(n - keep).collect();
+    format!("…{tail}")
+}
+
+/// Path label for tables: `parent › leaf`, shortened from the left to `max` characters.
+pub fn path_label(cmp: &Comparison, node: u32, table: &FrameTable, max: usize) -> String {
+    if node == 0 {
+        return "all (root)".into();
+    }
+    let names = cmp.path_names(node, table);
+    let label = match names.len() {
+        0 => "all".to_string(),
+        1 => names[0].to_string(),
+        n => format!("{} › {}", names[n - 2], names[n - 1]),
+    };
+    shorten(&sanitize(&label), max)
+}
+
+fn row(out: &mut String, cmp: &Comparison, s: &PathStat, table: &FrameTable) {
+    let mark = match (s.verdict, s.origin) {
+        (Verdict::Regression, true) => "▲ origin",
+        (Verdict::Regression, false) => "▲",
+        (Verdict::Improvement, true) => "▼ origin",
+        (Verdict::Improvement, false) => "▼",
+        _ => "",
+    };
+    let rel = if s.base_mean > 0.0 {
+        pct(s.delta_mean / s.base_mean)
+    } else {
+        "new".into()
+    };
+    let ci = format!("[{}, {}]", pct(s.ci.0 / cmp.scale), pct(s.ci.1 / cmp.scale));
+    let _ = writeln!(
+        out,
+        "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}",
+        mark,
+        pct(s.delta_mean / cmp.scale),
+        rel,
+        ci,
+        pval(s.p),
+        pval(s.q),
+        path_label(cmp, s.node, table, 72)
+    );
+}
+
+/// Terminal report.
+pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize) -> String {
+    let o = &cmp.options;
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "flamediff-stat: {} baseline vs {} candidate runs · {} · metric {} · {} paths tested",
+        cmp.n_base,
+        cmp.n_cand,
+        sanitize(&cmp.unit),
+        o.metric.name(),
+        cmp.tested
+    );
+    let _ = writeln!(
+        out,
+        "gates: Mann-Whitney U, {} q <= {}, bootstrap {:.0}% CI excludes 0, |change| >= {:.2}% of baseline total{}",
+        match o.fdr {
+            crate::stats::Fdr::Bh => "BH",
+            crate::stats::Fdr::By => "BY",
+        },
+        o.alpha,
+        o.ci_level * 100.0,
+        o.min_delta * 100.0,
+        o.max_ci_width
+            .map(|w| format!(", CI width <= {:.2}%", w * 100.0))
+            .unwrap_or_default()
+    );
+    let _ = writeln!(
+        out,
+        "total per run: baseline mean {} -> candidate mean {} ({})",
+        human(cmp.base_total_mean),
+        human(cmp.cand_total_mean),
+        pct((cmp.cand_total_mean - cmp.base_total_mean) / cmp.base_total_mean)
+    );
+    let header = format!(
+        "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}",
+        "", "change", "relative", "95% CI", "p", "q", "path (caller › frame)"
+    );
+    for (title, v) in [
+        ("Regressions", Verdict::Regression),
+        ("Improvements", Verdict::Improvement),
+    ] {
+        let mut list = cmp.flagged(v);
+        if list.is_empty() {
+            continue;
+        }
+        let origins = list.iter().filter(|s| s.origin).count();
+        list.sort_by(|a, b| {
+            b.origin
+                .cmp(&a.origin)
+                .then(b.delta_mean.abs().total_cmp(&a.delta_mean.abs()))
+                .then(a.node.cmp(&b.node))
+        });
+        let _ = writeln!(
+            out,
+            "\n{title}: {} path(s), {origins} origin(s); change in % of baseline total",
+            list.len()
+        );
+        out.push_str(&header);
+        out.push('\n');
+        for s in list.iter().take(top) {
+            row(&mut out, cmp, s, table);
+        }
+        if list.len() > top {
+            let _ = writeln!(out, "  … {} more (use --top or --json)", list.len() - top);
+        }
+    }
+    if cmp.regressions() == 0 && cmp.improvements() == 0 {
+        let _ = writeln!(
+            out,
+            "\nNo call path changed beyond run-to-run noise ({} tested).",
+            cmp.tested
+        );
+    }
+    for w in &cmp.warnings {
+        let _ = writeln!(out, "warning: {w}");
+    }
+    out
+}
+
+/// JSON string literal.
+pub fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// JSON number (`null` for NaN / infinity).
+pub fn json_num(v: f64) -> String {
+    if v.is_finite() {
+        format!("{v}")
+    } else {
+        "null".into()
+    }
+}
+
+/// Machine-readable report, schema 1. Lists every tested path in tree pre-order.
+pub fn render_json(cmp: &Comparison, table: &FrameTable) -> String {
+    let o = &cmp.options;
+    let mut out = String::new();
+    out.push_str("{\n");
+    let _ = writeln!(out, "  \"schema\": 1,");
+    let _ = writeln!(
+        out,
+        "  \"tool\": {{\"name\": \"flamediff-stat\", \"version\": {}}},",
+        json_str(env!("CARGO_PKG_VERSION"))
+    );
+    let _ = writeln!(
+        out,
+        "  \"settings\": {{\"test\": \"mann-whitney-u-two-sided\", \"fdr\": {}, \"alpha\": {}, \"metric\": {}, \"min_weight\": {}, \"min_delta\": {}, \"max_ci_width\": {}, \"bootstrap\": {}, \"ci_level\": {}, \"seed\": {}, \"prng\": \"xoshiro256**/splitmix64\", \"path_hash\": \"fnv1a64\"}},",
+        json_str(match o.fdr {
+            crate::stats::Fdr::Bh => "bh",
+            crate::stats::Fdr::By => "by",
+        }),
+        json_num(o.alpha),
+        json_str(o.metric.name()),
+        json_num(o.min_weight),
+        json_num(o.min_delta),
+        o.max_ci_width.map_or("null".into(), json_num),
+        o.bootstrap,
+        json_num(o.ci_level),
+        o.seed
+    );
+    let _ = writeln!(out, "  \"unit\": {},", json_str(&cmp.unit));
+    let run = |m: &crate::ProfileMeta| {
+        format!(
+            "{{\"source\": {}, \"format\": {}, \"records\": {}, \"total_weight\": {}, \"unknown_weight\": {}, \"skipped_records\": {}}}",
+            json_str(&m.source),
+            json_str(m.format.name()),
+            m.records,
+            json_num(m.total_weight),
+            json_num(m.unknown_weight),
+            m.skipped_records
+        )
+    };
+    let list = |ms: &[crate::ProfileMeta]| ms.iter().map(run).collect::<Vec<_>>().join(",\n      ");
+    let _ = writeln!(
+        out,
+        "  \"runs\": {{\n    \"baseline\": [\n      {}\n    ],\n    \"candidate\": [\n      {}\n    ]\n  }},",
+        list(&cmp.inputs[..cmp.n_base]),
+        list(&cmp.inputs[cmp.n_base..])
+    );
+    let _ = writeln!(
+        out,
+        "  \"totals\": {{\"baseline_mean\": {}, \"candidate_mean\": {}, \"pooled_mean\": {}}},",
+        json_num(cmp.base_total_mean),
+        json_num(cmp.cand_total_mean),
+        json_num(cmp.pooled_total_mean)
+    );
+    let origins = cmp
+        .stats
+        .iter()
+        .filter(|s| s.origin && matches!(s.verdict, Verdict::Regression | Verdict::Improvement))
+        .count();
+    let _ = writeln!(
+        out,
+        "  \"summary\": {{\"nodes\": {}, \"tested\": {}, \"regressions\": {}, \"improvements\": {}, \"origins\": {}}},",
+        cmp.tree.len(),
+        cmp.tested,
+        cmp.regressions(),
+        cmp.improvements(),
+        origins
+    );
+    let warnings: Vec<String> = cmp.warnings.iter().map(|w| json_str(w)).collect();
+    let _ = writeln!(out, "  \"warnings\": [{}],", warnings.join(", "));
+    out.push_str("  \"paths\": [");
+    let mut first = true;
+    for node in cmp.tree.preorder() {
+        let s = &cmp.stats[node as usize];
+        if s.verdict == Verdict::Untested {
+            continue;
+        }
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        let names: Vec<String> = cmp
+            .path_names(node, table)
+            .into_iter()
+            .map(json_str)
+            .collect();
+        let rel = if s.base_mean > 0.0 {
+            json_num(s.delta_mean / s.base_mean)
+        } else {
+            "null".into()
+        };
+        let _ = write!(
+            out,
+            "\n    {{\"path\": [{}], \"verdict\": {}, \"origin\": {}, \"base_mean\": {}, \"cand_mean\": {}, \"delta_mean\": {}, \"delta_of_total\": {}, \"relative\": {}, \"ci\": [{}, {}], \"hl_shift\": {}, \"p\": {}, \"q\": {}, \"exact\": {}, \"base_self_mean\": {}, \"cand_self_mean\": {}}}",
+            names.join(", "),
+            json_str(s.verdict.name()),
+            s.origin,
+            json_num(s.base_mean),
+            json_num(s.cand_mean),
+            json_num(s.delta_mean),
+            json_num(s.delta_mean / cmp.scale),
+            rel,
+            json_num(s.ci.0),
+            json_num(s.ci.1),
+            json_num(s.hl),
+            json_num(s.p),
+            json_num(s.q),
+            s.exact,
+            json_num(s.base_self_mean),
+            json_num(s.cand_self_mean)
+        );
+    }
+    out.push_str("\n  ]\n}\n");
+    out
+}

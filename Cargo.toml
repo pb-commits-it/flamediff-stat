@@ -29,3 +29,7 @@ proptest = { version = "1.11.0", default-features = false, features = ["std"] }
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+# The statistical tests run thousands of bootstrap resamples; optimize them.
+[profile.test]
+opt-level = 2

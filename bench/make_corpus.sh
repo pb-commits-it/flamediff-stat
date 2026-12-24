@@ -6,8 +6,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="${BIN:-${CARGO_TARGET_DIR:-${ROOT}/target}/release/flamediff-stat}"
-SRC="${ROOT}/bench/out/corpus"
-DST="${ROOT}/bench/corpus"
+SRC="${SRC:-${ROOT}/bench/out/corpus}"
+DST="${DST:-${ROOT}/bench/corpus}"
 # pprof files are already compact and are copied as recorded.
 mkdir -p "${DST}/pprof"
 cp "${SRC}"/pprof/*-[0-9][0-9].pb.gz "${DST}/pprof/"

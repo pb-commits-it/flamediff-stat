@@ -10,8 +10,10 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use flamediff_stat::normalize::NormalizeOptions;
 use flamediff_stat::parse::perf::{PerfOptions, PerfWeight};
 use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
+use flamediff_stat::stats::{Fdr, Rng};
 use flamediff_stat::{
-    Error, Format, FrameTable, Limits, ParseOptions, Profile, fold, parse_profile,
+    CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
+    compare, fold, parse_profile, report,
 };
 
 #[derive(Parser, Debug)]
@@ -30,8 +32,144 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Cmd {
+    /// Compare baseline runs with candidate runs and report paths that changed beyond noise.
+    Compare(CompareArgs),
+    /// A/A self-check: split one set of runs in half many times; every flagged path is a false positive.
+    Aa(AaArgs),
     /// Parse and normalize profiles, print their sum as canonical folded stacks.
     Fold(FoldArgs),
+}
+
+#[derive(Args, Debug)]
+struct CompareArgs {
+    /// Baseline runs (one profile per run).
+    #[arg(short, long, required = true, num_args = 1.., value_name = "FILE")]
+    baseline: Vec<PathBuf>,
+    /// Candidate runs (one profile per run).
+    #[arg(short, long, required = true, num_args = 1.., value_name = "FILE")]
+    candidate: Vec<PathBuf>,
+    #[command(flatten)]
+    stats: StatsArgs,
+    /// Rows per section in the terminal table.
+    #[arg(long, default_value_t = 25, value_name = "N")]
+    top: usize,
+    /// Write the JSON report here (`-` for stdout, which replaces the table).
+    #[arg(long, value_name = "PATH")]
+    json: Option<PathBuf>,
+    #[command(flatten)]
+    input: InputArgs,
+}
+
+#[derive(Args, Debug)]
+struct AaArgs {
+    /// Repeated runs of one build.
+    #[arg(short, long, required = true, num_args = 4.., value_name = "FILE")]
+    runs: Vec<PathBuf>,
+    /// Number of random half/half splits.
+    #[arg(long, default_value_t = 100, value_name = "K")]
+    splits: u32,
+    #[command(flatten)]
+    stats: StatsArgs,
+    #[command(flatten)]
+    input: InputArgs,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum MetricArg {
+    Absolute,
+    Share,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum FdrArg {
+    Bh,
+    By,
+}
+
+/// Parse `0.5%` or `0.005`.
+fn fraction(s: &str) -> Result<f64, String> {
+    let (num, scale) = match s.strip_suffix('%') {
+        Some(n) => (n, 100.0),
+        None => (s, 1.0),
+    };
+    let v: f64 = num
+        .trim()
+        .parse()
+        .map_err(|_| format!("{s:?} is not a number or percentage"))?;
+    let v = v / scale;
+    if !(0.0..=1.0).contains(&v) || !v.is_finite() {
+        return Err(format!("{s:?} must be between 0 and 1 (0% and 100%)"));
+    }
+    Ok(v)
+}
+
+#[derive(Args, Debug)]
+struct StatsArgs {
+    /// FDR level for q-values.
+    #[arg(long, default_value_t = 0.01)]
+    alpha: f64,
+    /// Multiple-testing correction: Benjamini-Hochberg or Benjamini-Yekutieli (any dependence).
+    #[arg(long, value_enum, default_value = "bh")]
+    fdr: FdrArg,
+    /// What one observation is: weight per run (fixed-work runs), or share of the run total
+    /// (fixed-duration runs).
+    #[arg(long, value_enum, default_value = "absolute")]
+    metric: MetricArg,
+    /// Test only paths whose pooled mean is at least this share of the mean run total.
+    #[arg(long, default_value = "0.5%", value_parser = fraction, value_name = "FRACTION")]
+    min_weight: f64,
+    /// Report only changes of at least this share of the baseline mean run total.
+    #[arg(long, default_value = "0.5%", value_parser = fraction, value_name = "FRACTION")]
+    min_delta: f64,
+    /// Report only changes whose CI is at most this wide (share of the baseline mean run total).
+    #[arg(long, value_parser = fraction, value_name = "FRACTION")]
+    max_ci_width: Option<f64>,
+    /// Bootstrap resamples per tested path.
+    #[arg(long, default_value_t = 2000, value_name = "B")]
+    bootstrap: u32,
+    /// Bootstrap CI level.
+    #[arg(long, default_value_t = 0.95, value_name = "LEVEL")]
+    ci_level: f64,
+    /// Seed for bootstrap resampling (and A/A splits).
+    #[arg(long, default_value_t = 0)]
+    seed: u64,
+    /// Maximum call-tree nodes.
+    #[arg(long, value_name = "N", default_value_t = Limits::default().max_tree_nodes)]
+    max_tree_nodes: usize,
+    /// Maximum runs per side.
+    #[arg(long, value_name = "N", default_value_t = Limits::default().max_runs_per_side)]
+    max_runs_per_side: usize,
+    /// Maximum bootstrap work (resamples x tested paths x runs).
+    #[arg(long, value_name = "N", default_value_t = Limits::default().max_bootstrap_work)]
+    max_bootstrap_work: u64,
+}
+
+impl StatsArgs {
+    fn options(&self, limits: &Limits) -> CompareOptions {
+        CompareOptions {
+            alpha: self.alpha,
+            min_weight: self.min_weight,
+            min_delta: self.min_delta,
+            max_ci_width: self.max_ci_width,
+            bootstrap: self.bootstrap,
+            ci_level: self.ci_level,
+            seed: self.seed,
+            metric: match self.metric {
+                MetricArg::Absolute => Metric::Absolute,
+                MetricArg::Share => Metric::Share,
+            },
+            fdr: match self.fdr {
+                FdrArg::Bh => Fdr::Bh,
+                FdrArg::By => Fdr::By,
+            },
+            limits: Limits {
+                max_tree_nodes: self.max_tree_nodes,
+                max_runs_per_side: self.max_runs_per_side,
+                max_bootstrap_work: self.max_bootstrap_work,
+                ..limits.clone()
+            },
+        }
+    }
 }
 
 #[derive(Args, Debug)]
@@ -240,9 +378,109 @@ fn cmd_fold(args: &FoldArgs) -> Result<ExitCode, Error> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn write_out(path: &PathBuf, text: &str) -> Result<(), Error> {
+    if path.as_os_str() == "-" {
+        let _ = std::io::stdout().lock().write_all(text.as_bytes());
+        return Ok(());
+    }
+    std::fs::write(path, text).map_err(|error| Error::Io {
+        source_name: path.display().to_string(),
+        error,
+    })
+}
+
+fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
+    let mut loader = Loader::new(&args.input);
+    let mut base = Vec::with_capacity(args.baseline.len());
+    for f in &args.baseline {
+        base.push(loader.load(f)?);
+    }
+    let mut cand = Vec::with_capacity(args.candidate.len());
+    for f in &args.candidate {
+        cand.push(loader.load(f)?);
+    }
+    let opts = args.stats.options(&loader.opts.limits);
+    let cmp = compare(&base, &cand, &opts)?;
+    let json_stdout = args.json.as_ref().is_some_and(|p| p.as_os_str() == "-");
+    if let Some(p) = &args.json {
+        write_out(p, &report::render_json(&cmp, &loader.table))?;
+    }
+    if !json_stdout {
+        let _ = std::io::stdout()
+            .lock()
+            .write_all(report::render_table(&cmp, &loader.table, args.top).as_bytes());
+    }
+    Ok(if cmp.regressions() > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
+fn cmd_aa(args: &AaArgs) -> Result<ExitCode, Error> {
+    let mut loader = Loader::new(&args.input);
+    let mut runs = Vec::with_capacity(args.runs.len());
+    for f in &args.runs {
+        runs.push(loader.load(f)?);
+    }
+    let opts = args.stats.options(&loader.opts.limits);
+    let mut rng = Rng::new(opts.seed ^ 0xa11a_a11a);
+    let n = runs.len();
+    let half = n / 2;
+    let mut total_flagged = 0usize;
+    let mut splits_with_flags = 0u32;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(
+        out,
+        "A/A self-check: {n} runs, {} random {half} vs {} splits",
+        args.splits,
+        n - half
+    );
+    let mut tested = 0usize;
+    for k in 0..args.splits {
+        let mut idx: Vec<usize> = (0..n).collect();
+        for i in (1..n).rev() {
+            let j = rng.below(i as u64 + 1) as usize;
+            idx.swap(i, j);
+        }
+        let base: Vec<Profile> = idx[..half].iter().map(|&i| runs[i].clone()).collect();
+        let cand: Vec<Profile> = idx[half..].iter().map(|&i| runs[i].clone()).collect();
+        let cmp = compare(&base, &cand, &opts)?;
+        let flagged = cmp.regressions() + cmp.improvements();
+        tested = cmp.tested;
+        if flagged > 0 {
+            splits_with_flags += 1;
+            total_flagged += flagged;
+            let _ = writeln!(out, "  split {k}: {flagged} path(s) flagged");
+            for v in [Verdict::Regression, Verdict::Improvement] {
+                for s in cmp.flagged(v) {
+                    let _ = writeln!(
+                        out,
+                        "    {} {}",
+                        v.name(),
+                        report::path_label(&cmp, s.node, &loader.table, 100)
+                    );
+                }
+            }
+        }
+    }
+    let _ = writeln!(
+        out,
+        "false positives: {total_flagged} path(s) in {splits_with_flags} of {} splits ({tested} paths tested per split)",
+        args.splits
+    );
+    Ok(if total_flagged > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
     let result = match &cli.cmd {
+        Cmd::Compare(a) => cmd_compare(a),
+        Cmd::Aa(a) => cmd_aa(a),
         Cmd::Fold(a) => cmd_fold(a),
     };
     match result {

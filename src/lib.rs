@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod compare;
 pub mod error;
 pub mod fold;
 pub mod limits;
@@ -14,7 +15,10 @@ pub mod normalize;
 pub mod parse;
 pub mod profile;
 pub mod report;
+pub mod stats;
+pub mod tree;
 
+pub use compare::{CompareOptions, Comparison, Metric, Verdict, compare};
 pub use error::Error;
 pub use limits::Limits;
 pub use profile::{Format, FrameId, FrameTable, Profile, ProfileMeta};
