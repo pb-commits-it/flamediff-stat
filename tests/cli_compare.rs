@@ -111,3 +111,48 @@ fn bad_option_values_exit_2() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
     }
 }
+
+#[test]
+fn every_limit_named_in_an_error_is_a_cli_option() {
+    let out = bin()
+        .arg("compare")
+        .arg("-b")
+        .args(corpus("pprof", "base", 1..=2))
+        .arg("-c")
+        .args(corpus("pprof", "base", 3..=4))
+        .args(["--max-pprof-elements", "10"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("limit exceeded") && err.contains("--max-pprof-elements"),
+        "{err}"
+    );
+    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli.rs")).unwrap();
+    for lib in [
+        "src/limits.rs",
+        "src/parse/pprof.rs",
+        "src/parse/perf.rs",
+        "src/parse/collapsed.rs",
+        "src/compare.rs",
+        "src/report.rs",
+        "src/svg.rs",
+        "src/tree.rs",
+        "src/profile.rs",
+    ] {
+        let text =
+            std::fs::read_to_string(format!("{}/{lib}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        for (i, _) in text.match_indices("(--max-") {
+            let flag: String = text[i + 1..]
+                .chars()
+                .take_while(|c| *c == '-' || c.is_ascii_alphanumeric())
+                .collect();
+            let field = flag.trim_start_matches("--").replace('-', "_");
+            assert!(
+                src.contains(&format!("    {field}: ")),
+                "{lib}: {flag} has no CLI option"
+            );
+        }
+    }
+}

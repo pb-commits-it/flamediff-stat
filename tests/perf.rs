@@ -111,7 +111,8 @@ fn mixed_events_are_rejected_unless_one_is_selected() {
 
 #[test]
 fn non_sample_records_are_counted_and_skipped() {
-    let text = "PERF_RECORD_LOST 12 lost events\n\na 1 1.000001: 10 cycles: \n\t 10 f (/a)\n";
+    let text =
+        "a 1 [000] 0.999999: PERF_RECORD_LOST lost 12\n\na 1 1.000001: 10 cycles: \n\t 10 f (/a)\n";
     let (p, _) = parse_with(text.as_bytes(), Some(Format::PerfScript), &opts()).unwrap();
     assert_eq!(p.meta.skipped_records, 1);
     assert_eq!(p.meta.records, 1);
@@ -293,8 +294,10 @@ fn recursion_with_inline_lines_between_entries_keeps_every_physical_frame() {
 
 #[test]
 fn a_command_named_like_a_record_type_is_still_a_sample() {
-    let text = "PERF_RECORD_app 7 1.000001: 10 cycles: \n\t 10 f (/a)\n";
-    assert_eq!(folded(text), "PERF_RECORD_app;f 1\n");
+    for comm in ["PERF_RECORD_app", "PERF_RECORD_APP", "PERF_RECORD_LOST"] {
+        let text = format!("{comm} 7 1.000001: 10 cycles: \n\t 10 f (/a)\n");
+        assert_eq!(folded(&text), format!("{comm};f 1\n"));
+    }
 }
 
 #[test]

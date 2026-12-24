@@ -127,7 +127,7 @@ fn parse_header(line: &str) -> Header<'_> {
     }
 }
 
-/// `PERF_RECORD_*` as the first token, or right after the `time:` token.
+/// A side-band record: `PERF_RECORD_*` right after the `time:` token.
 fn is_side_band(line: &str) -> bool {
     // Record type names are upper case: PERF_RECORD_LOST, PERF_RECORD_COMM, ...
     let is_record = |t: &str| {
@@ -139,10 +139,8 @@ fn is_side_band(line: &str) -> bool {
                         .all(|b| b.is_ascii_uppercase() || b == b'_' || b.is_ascii_digit())
             })
     };
+    // Only the position right after `time:` identifies a record; a command may be named anything.
     let toks: Vec<&str> = line.split_ascii_whitespace().take(16).collect();
-    if toks.first().is_some_and(|t| is_record(t)) {
-        return true;
-    }
     toks.iter()
         .position(|t| is_time_token(t))
         .and_then(|i| toks.get(i + 1))
@@ -230,6 +228,7 @@ pub(crate) fn parse(
     let mut root_first: Vec<FrameId> = Vec::new();
     let mut group: Vec<FrameLine<'_>> = Vec::new();
     let mut in_block = false;
+    let mut group_physical = false;
     let mut keep_block = false;
     let mut block_line = 0u64;
     let mut block_weight = 0.0;
@@ -342,7 +341,10 @@ pub(crate) fn parse(
             // of them is an inlined expansion; two physical lines with the same address are two
             // entries (recursion returning to the same call site).
             // A group holds at most one physical line plus the inlined lines around it.
-            let has_physical = group.iter().any(|g| !g.inlined);
+            if group.is_empty() {
+                group_physical = false;
+            }
+            let has_physical = group_physical;
             let same_entry = match (group.last(), f.addr) {
                 (Some(prev), Some(a)) => {
                     prev.addr == Some(a) && (f.inlined || (prev.inlined && !has_physical))
@@ -351,6 +353,7 @@ pub(crate) fn parse(
             };
             if !same_entry {
                 flush_group(&mut group, &mut leaf_first, table)?;
+                group_physical = false;
             }
             if group.len() + leaf_first.len() >= opts.limits.max_stack_depth {
                 return Err(Error::limit(
@@ -359,6 +362,7 @@ pub(crate) fn parse(
                     opts.limits.max_stack_depth as u64,
                 ));
             }
+            group_physical |= !f.inlined;
             group.push(f);
             continue;
         }

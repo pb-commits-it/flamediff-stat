@@ -80,10 +80,19 @@ pub fn path_label(cmp: &Comparison, node: u32, table: &FrameTable, max: usize) -
         return "all (root)".into();
     }
     let names = cmp.path_names(node, table);
+    // keep only the ends of very long names before formatting
+    let tail = |s: &str| -> String {
+        let n = s.chars().count();
+        if n <= 512 {
+            s.to_string()
+        } else {
+            s.chars().skip(n - 512).collect()
+        }
+    };
     let label = match names.len() {
         0 => "all".to_string(),
-        1 => names[0].to_string(),
-        n => format!("{} › {}", names[n - 2], names[n - 1]),
+        1 => tail(names[0]),
+        n => format!("{} › {}", tail(names[n - 2]), tail(names[n - 1])),
     };
     shorten(&sanitize(&label), max)
 }
@@ -208,9 +217,27 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool)
     out
 }
 
+/// Length of `json_str(s)` without building it.
+pub fn json_len(s: &str) -> usize {
+    2 + s
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' | '\n' | '\r' | '\t' => 2,
+            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => 6,
+            c => c.len_utf8(),
+        })
+        .sum::<usize>()
+}
+
 /// JSON string literal.
 pub fn json_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
+    json_str_into(&mut out, s);
+    out
+}
+
+/// Append the JSON string literal of `s` to `out`.
+pub fn json_str_into(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -226,7 +253,6 @@ pub fn json_str(s: &str) -> String {
         }
     }
     out.push('"');
-    out
 }
 
 /// JSON number (`null` for NaN / infinity).
@@ -331,11 +357,17 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
             out.push(',');
         }
         first = false;
-        // Size of the path before it is built, so a deep chain fails the budget early.
+        // Exact escaped size of the path first, so a deep chain fails before anything is built.
         let raw = cmp.path_names(node, table);
-        let est: usize = raw.iter().map(|n| n.len() + 4).sum();
-        over_budget(out.len() + est, cmp)?;
-        let names: Vec<String> = raw.into_iter().map(json_str).collect();
+        let need: usize = raw.iter().map(|n| json_len(n) + 2).sum();
+        over_budget(out.len() + need, cmp)?;
+        let mut names = String::with_capacity(need);
+        for (i, n) in raw.iter().enumerate() {
+            if i > 0 {
+                names.push_str(", ");
+            }
+            json_str_into(&mut names, n);
+        }
         let rel = if s.base_mean > 0.0 {
             json_num(s.delta_mean / s.base_mean)
         } else {
@@ -344,7 +376,7 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
         let _ = write!(
             out,
             "\n    {{\"path\": [{}], \"verdict\": {}, \"origin\": {}, \"base_mean\": {}, \"cand_mean\": {}, \"delta_mean\": {}, \"delta_of_total\": {}, \"relative\": {}, \"ci\": [{}, {}], \"hl_shift\": {}, \"p\": {}, \"q\": {}, \"exact\": {}, \"base_self_mean\": {}, \"cand_self_mean\": {}}}",
-            names.join(", "),
+            names,
             json_str(s.verdict.name()),
             s.origin,
             json_num(s.base_mean),

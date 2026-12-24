@@ -541,7 +541,7 @@ pub fn render_svg(
         let name = if f.node == 0 {
             "all".to_string()
         } else {
-            crate::report::sanitize(table.name(cmp.tree.frame[f.node as usize]))
+            crate::report::sanitize(&clip(table.name(cmp.tree.frame[f.node as usize]), 512))
         };
         let shift = s.hl / cmp.scale;
         let label = match s.verdict {

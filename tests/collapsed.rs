@@ -176,7 +176,7 @@ fn fold_escapes_separators_and_control_characters_from_other_formats() {
     let f = table.intern_raw("t", "a;b\u{1b}[31m").unwrap();
     let p = Profile::from_stacks("x", Format::Pprof, "samples", &[(vec![f], 2.0)]).unwrap();
     let out = flamediff_stat::fold::to_folded(&p, &table).unwrap();
-    assert_eq!(out, "a\u{204F}b\u{FFFD}[31m 2\n");
+    assert_eq!(out, "a\u{204F}b\u{241B}[31m 2\n");
     assert!(!out.contains('\u{1b}'));
     // folding the output again is stable
     let mut t2 = FrameTable::new(NormalizeOptions::none());
@@ -196,11 +196,14 @@ fn fold_refuses_names_that_collide_after_escaping() {
     let mut table = FrameTable::new(NormalizeOptions::none());
     let a = table.intern_raw("t", "a;b").unwrap();
     let b = table.intern_raw("t", "a\u{204F}b").unwrap();
+    let x = table.intern_raw("t", "x").unwrap();
+    let y = table.intern_raw("t", "y").unwrap();
+    // different stacks, different positions: still rejected, the encoding must stay one-to-one
     let p = Profile::from_stacks(
         "x",
         Format::Pprof,
         "samples",
-        &[(vec![a], 1.0), (vec![b], 1.0)],
+        &[(vec![a, x], 1.0), (vec![b, y], 1.0)],
     )
     .unwrap();
     assert!(matches!(

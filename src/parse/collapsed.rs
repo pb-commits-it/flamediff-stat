@@ -4,6 +4,8 @@
 //! whitespace-separated token and must be a plain non-negative decimal (`12`, `0.5`; no sign,
 //! exponent, `nan` or `inf`) no larger than 2^53. Frames may contain spaces but not be empty.
 //! `#` comment lines and blank lines are skipped, `\r\n` is accepted, duplicate stacks are summed.
+//! `⁏` (U+204F) and Control Pictures (U+2400 to U+2421) are read back as `;` and control
+//! characters, the escapes `flamediff-stat fold` writes, so folded output round-trips.
 //! A line with an empty stack (` 3`, written by py-spy for samples outside Python code) counts as
 //! one `[unknown]` frame.
 
@@ -55,7 +57,7 @@ pub(crate) fn parse(
                     opts.limits.max_stack_depth as u64,
                 ));
             }
-            frames.push(table.intern_raw(source, frame)?);
+            frames.push(table.intern_raw(source, &crate::fold::decode_frame(frame))?);
         }
         profile.add(&frames, weight, Some(unknown), Some(line_no))?;
     }

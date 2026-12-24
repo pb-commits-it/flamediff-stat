@@ -260,6 +260,9 @@ struct InputArgs {
     /// pprof: sample type by name (e.g. `cpu`) or index (default: default_sample_type, else last).
     #[arg(long, value_name = "NAME|INDEX")]
     pprof_sample_type: Option<String>,
+    /// Maximum decoded pprof elements per file (samples, values, ids, lines, functions, strings).
+    #[arg(long, value_name = "N", default_value_t = Limits::default().max_pprof_elements)]
+    max_pprof_elements: u64,
     /// Maximum bytes after decompressing one gzip input.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_decompressed_bytes)]
     max_decompressed_bytes: u64,
@@ -307,6 +310,7 @@ impl InputArgs {
             max_stack_depth: self.max_stack_depth,
             max_unique_frames: self.max_unique_frames,
             max_decompressed_bytes: self.max_decompressed_bytes,
+            max_pprof_elements: self.max_pprof_elements,
             ..Limits::default()
         };
         let perf = PerfOptions {
