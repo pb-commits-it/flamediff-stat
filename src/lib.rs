@@ -16,6 +16,7 @@ pub mod parse;
 pub mod profile;
 pub mod report;
 pub mod stats;
+pub mod svg;
 pub mod tree;
 
 pub use compare::{CompareOptions, Comparison, Metric, Verdict, compare};

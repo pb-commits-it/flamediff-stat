@@ -87,7 +87,7 @@ fn row(out: &mut String, cmp: &Comparison, s: &PathStat, table: &FrameTable) {
         _ => "",
     };
     let rel = if s.base_mean > 0.0 {
-        pct(s.delta_mean / s.base_mean)
+        pct(s.hl / s.base_mean)
     } else {
         "new".into()
     };
@@ -96,7 +96,7 @@ fn row(out: &mut String, cmp: &Comparison, s: &PathStat, table: &FrameTable) {
         out,
         "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}",
         mark,
-        pct(s.delta_mean / cmp.scale),
+        pct(s.hl / cmp.scale),
         rel,
         ci,
         pval(s.p),
@@ -105,8 +105,8 @@ fn row(out: &mut String, cmp: &Comparison, s: &PathStat, table: &FrameTable) {
     );
 }
 
-/// Terminal report.
-pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize) -> String {
+/// Terminal report. Lists origins; with `all`, also the callers that changed with them.
+pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool) -> String {
     let o = &cmp.options;
     let mut out = String::new();
     let _ = writeln!(
@@ -120,14 +120,14 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize) -> String 
     );
     let _ = writeln!(
         out,
-        "gates: Mann-Whitney U, {} q <= {}, bootstrap {:.0}% CI excludes 0, |change| >= {:.2}% of baseline total{}",
+        "gates: Mann-Whitney U, {} q <= {}, Hodges-Lehmann shift >= {:.2}% of baseline total, its bootstrap {:.0}% CI excludes 0{}",
         match o.fdr {
             crate::stats::Fdr::Bh => "BH",
             crate::stats::Fdr::By => "BY",
         },
         o.alpha,
-        o.ci_level * 100.0,
         o.min_delta * 100.0,
+        o.ci_level * 100.0,
         o.max_ci_width
             .map(|w| format!(", CI width <= {:.2}%", w * 100.0))
             .unwrap_or_default()
@@ -158,18 +158,25 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize) -> String 
                 .then(b.delta_mean.abs().total_cmp(&a.delta_mean.abs()))
                 .then(a.node.cmp(&b.node))
         });
+        let callers = list.len() - origins;
         let _ = writeln!(
             out,
-            "\n{title}: {} path(s), {origins} origin(s); change in % of baseline total",
-            list.len()
+            "\n{title}: {origins} origin(s), {callers} caller path(s); change = Hodges-Lehmann shift in % of baseline total"
         );
         out.push_str(&header);
         out.push('\n');
-        for s in list.iter().take(top) {
+        let rows: Vec<&&PathStat> = list.iter().filter(|s| all || s.origin).collect();
+        for s in rows.iter().take(top) {
             row(&mut out, cmp, s, table);
         }
-        if list.len() > top {
-            let _ = writeln!(out, "  … {} more (use --top or --json)", list.len() - top);
+        if rows.len() > top {
+            let _ = writeln!(out, "  … {} more (use --top or --json)", rows.len() - top);
+        }
+        if !all && callers > 0 {
+            let _ = writeln!(
+                out,
+                "  + {callers} caller path(s) changed with these origins (--all lists them)"
+            );
         }
     }
     if cmp.regressions() == 0 && cmp.improvements() == 0 {

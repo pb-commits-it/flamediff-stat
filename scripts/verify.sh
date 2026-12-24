@@ -35,9 +35,26 @@ done
 echo "==> [verify] release build (${STABLE_TOOLCHAIN})"
 cargo "+${STABLE_TOOLCHAIN}" build --locked --release
 
-if [ -f "${ROOT}/scripts/check_svg.py" ]; then
-  echo "==> [verify] SVG font embedding, label headroom and offline checks"
-  uv run --no-project --python "${UV_PYTHON}" --with 'fonttools[woff]==4.56.0' python3 "${ROOT}/scripts/check_svg.py"
+echo "==> [verify] SVG: render from the recorded corpus, check fonts, label headroom, offline"
+BIN="${CARGO_TARGET_DIR:-${ROOT}/target}/release/flamediff-stat"
+SVG_TMP="$(mktemp -d)"
+trap 'rm -rf "${SVG_TMP}"' EXIT
+C="${ROOT}/bench/corpus"
+for theme in light dark; do
+  "${BIN}" compare -b "${C}"/perf/base-*.folded -c "${C}"/perf/slow10-*.folded \
+    --svg "${SVG_TMP}/perf-${theme}.svg" --theme "${theme}" >/dev/null || [ $? -eq 1 ]
+  "${BIN}" compare -b "${C}"/pprof/base-*.pb.gz -c "${C}"/pprof/slow10-*.pb.gz \
+    --svg "${SVG_TMP}/pprof-${theme}.svg" --theme "${theme}" >/dev/null || [ $? -eq 1 ]
+  "${BIN}" compare -b "${C}"/pyspy/base-0*.folded -c "${C}"/pyspy/base-1*.folded \
+    --svg "${SVG_TMP}/pyspy-aa-${theme}.svg" --theme "${theme}" >/dev/null || [ $? -eq 1 ]
+done
+uv run --no-project --python "${UV_PYTHON}" --with 'fonttools[woff]==4.56.0' \
+  python3 "${ROOT}/scripts/check_svg.py" "${SVG_TMP}"/*.svg
+if [ -d "${ROOT}/assets" ]; then
+  for f in "${ROOT}"/assets/*.svg; do
+    [ -e "${f}" ] || continue
+    uv run --no-project --python "${UV_PYTHON}" --with 'fonttools[woff]==4.56.0' python3 "${ROOT}/scripts/check_svg.py" "${f}"
+  done
 fi
 
 echo "==> verify.sh: ALL CHECKS PASSED"

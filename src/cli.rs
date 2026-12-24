@@ -13,7 +13,7 @@ use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
 use flamediff_stat::stats::{Fdr, Rng};
 use flamediff_stat::{
     CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
-    compare, fold, parse_profile, report,
+    compare, fold, parse_profile, report, svg,
 };
 
 #[derive(Parser, Debug)]
@@ -53,9 +53,18 @@ struct CompareArgs {
     /// Rows per section in the terminal table.
     #[arg(long, default_value_t = 25, value_name = "N")]
     top: usize,
+    /// Also list caller paths that changed only because an origin below them did.
+    #[arg(long)]
+    all: bool,
     /// Write the JSON report here (`-` for stdout, which replaces the table).
     #[arg(long, value_name = "PATH")]
     json: Option<PathBuf>,
+    /// Write a differential icicle SVG here.
+    #[arg(long, value_name = "PATH")]
+    svg: Option<PathBuf>,
+    /// SVG colours: light, dark, or auto (follows the viewer's colour scheme).
+    #[arg(long, value_enum, default_value = "auto")]
+    theme: ThemeArg,
     #[command(flatten)]
     input: InputArgs,
 }
@@ -72,6 +81,13 @@ struct AaArgs {
     stats: StatsArgs,
     #[command(flatten)]
     input: InputArgs,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum ThemeArg {
+    Light,
+    Dark,
+    Auto,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -405,10 +421,18 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
     if let Some(p) = &args.json {
         write_out(p, &report::render_json(&cmp, &loader.table))?;
     }
+    if let Some(p) = &args.svg {
+        let theme = match args.theme {
+            ThemeArg::Light => svg::Theme::Light,
+            ThemeArg::Dark => svg::Theme::Dark,
+            ThemeArg::Auto => svg::Theme::Auto,
+        };
+        write_out(p, &svg::render_svg(&cmp, &loader.table, theme))?;
+    }
     if !json_stdout {
         let _ = std::io::stdout()
             .lock()
-            .write_all(report::render_table(&cmp, &loader.table, args.top).as_bytes());
+            .write_all(report::render_table(&cmp, &loader.table, args.top, args.all).as_bytes());
     }
     Ok(if cmp.regressions() > 0 {
         ExitCode::from(1)
