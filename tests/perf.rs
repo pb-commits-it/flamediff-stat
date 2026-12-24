@@ -308,3 +308,13 @@ fn periods_beyond_exact_range_are_rejected() {
     let text = "a 1 1.000001: 9007199254740993 cycles: \n\t 10 f (/a)\n";
     assert!(parse_with(text.as_bytes(), Some(Format::PerfScript), &o).is_err());
 }
+
+#[test]
+fn record_like_commands_without_time_or_event_fields_stay_samples() {
+    // perf script -F comm,tid,ip,sym
+    let text = "PERF_RECORD_APP 1\n\t 10 f\n\nworkload 1\n\t 10 g\n";
+    assert_eq!(folded(text), "PERF_RECORD_APP;f 1\nworkload;g 1\n");
+    // without call chains
+    let text = "PERF_RECORD_APP 1\n\nworkload 1\n";
+    assert_eq!(folded(text), "PERF_RECORD_APP 1\nworkload 1\n");
+}
