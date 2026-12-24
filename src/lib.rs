@@ -1,1 +1,59 @@
 //! flamediff-stat: statistical differential flame graphs.
+//!
+//! Parse N baseline and N candidate profiles (folded stacks, `perf script`, pprof), normalize
+//! symbols so frames align across builds, and test every call path for a change beyond
+//! run-to-run noise.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+pub mod error;
+pub mod fold;
+pub mod limits;
+pub mod normalize;
+mod parse;
+pub mod profile;
+pub mod report;
+
+pub use error::Error;
+pub use limits::Limits;
+pub use profile::{Format, FrameId, FrameTable, Profile, ProfileMeta};
+
+/// Options for [`parse_profile`].
+#[derive(Clone, Debug, Default)]
+pub struct ParseOptions {
+    /// Resource bounds.
+    pub limits: Limits,
+    /// Unit label for folded inputs (default `samples`).
+    pub unit: Option<String>,
+}
+
+/// Parse one profile. `format = None` auto-detects.
+pub fn parse_profile(
+    source: &str,
+    bytes: &[u8],
+    format: Option<Format>,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    if bytes.len() as u64 > opts.limits.max_input_bytes {
+        return Err(Error::limit(
+            source,
+            "input bytes (--max-input-bytes)",
+            opts.limits.max_input_bytes,
+        ));
+    }
+    let format = format.unwrap_or_else(|| detect_format(bytes));
+    match format {
+        Format::Collapsed => parse::collapsed::parse(source, bytes, opts, table),
+        other => Err(Error::Input(format!(
+            "{source}: format {} is not supported yet",
+            other.name()
+        ))),
+    }
+}
+
+/// Guess the format from the first bytes.
+pub fn detect_format(_bytes: &[u8]) -> Format {
+    Format::Collapsed
+}

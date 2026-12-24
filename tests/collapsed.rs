@@ -1,0 +1,154 @@
+//! Folded/collapsed stack parsing contract.
+
+use flamediff_stat::{
+    Error, Format, FrameTable, ParseOptions, Profile, normalize::NormalizeOptions, parse_profile,
+};
+
+fn parse(text: &str) -> Result<(Profile, FrameTable), Error> {
+    let mut table = FrameTable::new(NormalizeOptions::default());
+    let p = parse_profile(
+        "t.folded",
+        text.as_bytes(),
+        Some(Format::Collapsed),
+        &ParseOptions::default(),
+        &mut table,
+    )?;
+    Ok((p, table))
+}
+
+fn folded(text: &str) -> String {
+    let (p, t) = parse(text).expect("parse");
+    flamediff_stat::fold::to_folded(&p, &t)
+}
+
+#[test]
+fn basic_stacks_and_duplicates_are_summed() {
+    let (p, t) = parse("main;a;b 3\nmain;a 2\nmain;a;b 4\n").unwrap();
+    assert_eq!(p.meta.total_weight, 9.0);
+    assert_eq!(p.meta.records, 3);
+    assert_eq!(p.meta.unit, "samples");
+    assert_eq!(p.stacks.len(), 2);
+    assert_eq!(
+        flamediff_stat::fold::to_folded(&p, &t),
+        "main;a 2\nmain;a;b 7\n"
+    );
+}
+
+#[test]
+fn comments_blank_lines_crlf_tabs_and_spaces_in_frames() {
+    let out = folded("# comment\n\r\nmain;operator new(unsigned long) 5\r\nmain;x\t2\n\n");
+    assert_eq!(out, "main;operator new(unsigned long) 5\nmain;x 2\n");
+}
+
+#[test]
+fn missing_trailing_newline_is_fine() {
+    assert_eq!(folded("a;b 1"), "a;b 1\n");
+}
+
+#[test]
+fn decimal_weights_are_accepted_and_printed_exactly() {
+    assert_eq!(folded("a 1.5\na 0.25\n"), "a 1.75\n");
+}
+
+#[test]
+fn bad_weights_are_rejected_with_line_numbers() {
+    for (text, line) in [
+        ("a 1\nb -1\n", 2),
+        ("a nan\n", 1),
+        ("a inf\n", 1),
+        ("a 1e3\n", 1),
+        ("a +3\n", 1),
+        ("a 9007199254740993\n", 1),
+        ("a\n", 1),
+        ("a 1\n 3\n", 2),
+        ("a;;b 1\n", 1),
+        ("a; 1\n", 1),
+    ] {
+        match parse(text) {
+            Err(Error::Parse { line: Some(l), .. }) => assert_eq!(l, line, "{text:?}"),
+            other => panic!("expected parse error at line {line} for {text:?}, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn total_beyond_exact_float_range_is_rejected() {
+    let text = "a 9007199254740000\nb 9007199254740000\n";
+    assert!(matches!(parse(text), Err(Error::Parse { .. })));
+}
+
+#[test]
+fn zero_weight_lines_are_kept_out_of_totals() {
+    let (p, _) = parse("a 0\nb 2\n").unwrap();
+    assert_eq!(p.meta.total_weight, 2.0);
+}
+
+#[test]
+fn normalization_merges_hash_variants_into_one_stack() {
+    let out = folded(
+        "main;_ZN3app4work17h1111111111111111E 2\nmain;_ZN3app4work17h2222222222222222E 3\n",
+    );
+    assert_eq!(out, "main;app::work 5\n");
+}
+
+#[test]
+fn fold_is_idempotent() {
+    let once = folded("z;y 1\nmain;a;b 2\nmain;memcpy.cold 1\nmain;memcpy 1\n");
+    let twice = folded(&once);
+    assert_eq!(once, twice);
+    assert_eq!(once, "main;a;b 2\nmain;memcpy 2\nz;y 1\n");
+}
+
+#[test]
+fn stack_depth_limit_is_enforced() {
+    let deep = format!("{} 1\n", vec!["f"; 70_000].join(";"));
+    assert!(matches!(parse(&deep), Err(Error::Limit { .. })));
+}
+
+#[test]
+fn invalid_utf8_is_an_error_not_a_panic() {
+    let mut table = FrameTable::new(NormalizeOptions::default());
+    let r = parse_profile(
+        "bad",
+        b"a;\xff\xfe 1\n",
+        Some(Format::Collapsed),
+        &ParseOptions::default(),
+        &mut table,
+    );
+    assert!(matches!(r, Err(Error::Parse { .. })));
+}
+
+#[test]
+fn unknown_leaf_weight_is_reported() {
+    let (p, _) = parse("main;[unknown] 3\nmain;f 1\n").unwrap();
+    assert_eq!(p.meta.unknown_weight, 3.0);
+}
+
+mod props {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1024))]
+        #[test]
+        fn arbitrary_bytes_never_panic(bytes in prop::collection::vec(any::<u8>(), 0..512)) {
+            let mut table = FrameTable::new(NormalizeOptions::default());
+            let _ = parse_profile("x", &bytes, Some(Format::Collapsed), &ParseOptions::default(), &mut table);
+        }
+
+        #[test]
+        fn generated_profiles_round_trip(
+            stacks in prop::collection::vec((prop::collection::vec("[a-z]{1,6}", 1..6), 1u32..1000), 1..30)
+        ) {
+            let mut text = String::new();
+            for (f, w) in &stacks {
+                text.push_str(&format!("{} {}\n", f.join(";"), w));
+            }
+            let total: u64 = stacks.iter().map(|(_, w)| u64::from(*w)).sum();
+            let (p, _) = parse(&text).unwrap();
+            prop_assert_eq!(p.meta.total_weight, total as f64);
+            let once = folded(&text);
+            prop_assert_eq!(folded(&once), once);
+        }
+    }
+}

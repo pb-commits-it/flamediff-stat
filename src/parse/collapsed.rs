@@ -1,0 +1,117 @@
+//! Folded ("collapsed") stacks, as written by `stackcollapse-*.pl`, inferno and py-spy `--format raw`.
+//!
+//! Contract: one record per line, `frame;frame;...;leaf<space or tab>weight`. The weight is the last
+//! whitespace-separated token and must be a plain non-negative decimal (`12`, `0.5`; no sign,
+//! exponent, `nan` or `inf`) no larger than 2^53. Frames may contain spaces but not be empty.
+//! `#` comment lines and blank lines are skipped, `\r\n` is accepted, duplicate stacks are summed.
+
+use crate::error::Error;
+use crate::limits::MAX_EXACT_WEIGHT;
+use crate::profile::{FrameTable, Profile, UNKNOWN_FRAME};
+use crate::{Format, ParseOptions};
+
+pub(crate) fn parse(
+    source: &str,
+    bytes: &[u8],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    let unit = opts.unit.clone().unwrap_or_else(|| "samples".to_string());
+    let mut profile = Profile::new(source, Format::Collapsed, unit, bytes);
+    let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
+    let mut frames = Vec::new();
+    for (idx, raw_line) in bytes.split(|&b| b == b'\n').enumerate() {
+        let line_no = idx as u64 + 1;
+        let raw_line = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
+        let line = std::str::from_utf8(raw_line)
+            .map_err(|_| Error::parse(source, Some(line_no), "invalid UTF-8"))?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let line = line.trim_end();
+        let split = line
+            .rfind([' ', '\t'])
+            .ok_or_else(|| Error::parse(source, Some(line_no), "missing weight"))?;
+        let stack = line[..split].trim_end_matches([' ', '\t']);
+        let weight =
+            parse_weight(&line[split + 1..]).map_err(|m| Error::parse(source, Some(line_no), m))?;
+        if stack.is_empty() {
+            return Err(Error::parse(source, Some(line_no), "empty stack"));
+        }
+        frames.clear();
+        for frame in stack.split(';') {
+            if frame.is_empty() {
+                return Err(Error::parse(source, Some(line_no), "empty frame name"));
+            }
+            if frames.len() >= opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
+            }
+            frames.push(table.intern_raw(source, frame)?);
+        }
+        profile.add(&frames, weight, Some(unknown), Some(line_no))?;
+    }
+    Ok(profile)
+}
+
+/// Plain non-negative decimal, at most 2^53.
+pub(crate) fn parse_weight(tok: &str) -> Result<f64, String> {
+    let (int, frac) = match tok.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (tok, None),
+    };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(int) || frac.is_some_and(|f| !digits(f)) {
+        return Err(format!(
+            "weight {:?} is not a non-negative decimal number",
+            crate::report::sanitize(tok)
+        ));
+    }
+    let too_big = || format!("weight {tok} exceeds 2^53");
+    if frac.is_none() {
+        let v: u64 = int.parse().map_err(|_| too_big())?;
+        if v > 1 << 53 {
+            return Err(too_big());
+        }
+        return Ok(v as f64);
+    }
+    let v: f64 = tok.parse().map_err(|_| too_big())?;
+    if !v.is_finite() || v > MAX_EXACT_WEIGHT {
+        return Err(too_big());
+    }
+    Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_weight;
+
+    #[test]
+    fn weights() {
+        assert_eq!(parse_weight("0").unwrap(), 0.0);
+        assert_eq!(parse_weight("007").unwrap(), 7.0);
+        assert_eq!(parse_weight("2.50").unwrap(), 2.5);
+        assert_eq!(
+            parse_weight("9007199254740992").unwrap(),
+            9_007_199_254_740_992.0
+        );
+        for bad in [
+            "",
+            ".5",
+            "5.",
+            "-1",
+            "+1",
+            "1e3",
+            "nan",
+            "inf",
+            "1.2.3",
+            "9007199254740993",
+        ] {
+            assert!(parse_weight(bad).is_err(), "{bad}");
+        }
+    }
+}
