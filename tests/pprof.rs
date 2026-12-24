@@ -198,7 +198,9 @@ fn locations_without_lines_are_unknown_and_reported() {
     let (p, t) = parse_with(&pb.encode(), Some(Format::Pprof), &opts()).unwrap();
     assert_eq!(p.meta.unknown_weight, 20_000_000.0);
     assert!(
-        flamediff_stat::fold::to_folded(&p, &t).contains("main.main;main.work;[unknown] 20000000")
+        flamediff_stat::fold::to_folded(&p, &t)
+            .unwrap()
+            .contains("main.main;main.work;[unknown] 20000000")
     );
 }
 
@@ -368,11 +370,12 @@ fn real_go_profile_matches_go_tool_pprof_traces() {
     let p = flamediff_stat::parse_profile("go", pb, None, &opts, &mut table).unwrap();
     assert_eq!(p.meta.unit, "pprof cpu/nanoseconds");
     let got: std::collections::BTreeMap<String, f64> = flamediff_stat::fold::to_folded(&p, &table)
+        .unwrap()
         .lines()
         .map(|l| {
             let (s, w) = l.rsplit_once(' ').unwrap();
-            // fold escapes `;` inside names (Go generic shapes contain it) as `\u{3b}`
-            let frames: Vec<String> = s.split(';').map(|f| f.replace("\\u{3b}", ";")).collect();
+            // fold writes `;` inside names (Go generic shapes contain it) as U+204F
+            let frames: Vec<String> = s.split(';').map(|f| f.replace('\u{204F}', ";")).collect();
             (frames.join("\u{1f}"), w.parse::<f64>().unwrap())
         })
         .collect();
@@ -439,4 +442,39 @@ fn frame_ids_and_output_are_deterministic_across_processes() {
     for _ in 0..3 {
         assert_eq!(run(), first);
     }
+}
+
+#[test]
+fn values_beyond_exact_range_and_bad_filenames_are_rejected() {
+    let mut pb = Pb::sample_profile();
+    pb.samples[0].1 = vec![1, 9_007_199_254_740_993];
+    assert!(parse_with(&pb.encode(), Some(Format::Pprof), &opts()).is_err());
+    // one function with a valid .go file, another with a filename index out of range
+    let mut pb = Pb::sample_profile();
+    pb.functions.push((9, 1));
+    let mut bytes = pb.encode();
+    let mut f = Vec::new();
+    int_field(&mut f, 1, 10);
+    int_field(&mut f, 2, 1);
+    int_field(&mut f, 4, 9999);
+    bytes_field(&mut bytes, 5, &f);
+    for _ in 0..20 {
+        assert!(parse_with(&bytes, Some(Format::Pprof), &opts()).is_err());
+    }
+}
+
+#[test]
+fn decoded_elements_are_budgeted() {
+    let pb = Pb::sample_profile();
+    let o = ParseOptions {
+        limits: Limits {
+            max_pprof_elements: 10,
+            ..Limits::default()
+        },
+        ..ParseOptions::default()
+    };
+    assert!(matches!(
+        parse_with(&pb.encode(), Some(Format::Pprof), &o),
+        Err(Error::Limit { .. })
+    ));
 }

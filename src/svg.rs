@@ -32,6 +32,19 @@ pub const TEXT_FILL: f64 = 0.915;
 pub const MAX_ROWS: u32 = 256;
 /// Frames of a path shown in a frame's tooltip.
 const TIP_FRAMES: usize = 16;
+/// Characters of one frame name shown in a tooltip.
+const TIP_NAME_CHARS: usize = 400;
+
+/// At most `n` characters of `s`, keeping its end.
+fn clip(s: &str, n: usize) -> std::borrow::Cow<'_, str> {
+    let len = s.chars().count();
+    if len <= n {
+        std::borrow::Cow::Borrowed(s)
+    } else {
+        let tail: String = s.chars().skip(len - n).collect();
+        std::borrow::Cow::Owned(format!("…{tail}"))
+    }
+}
 /// Frames narrower than this fraction of the root are not drawn.
 pub const MIN_FRAME: f64 = 0.001;
 
@@ -376,18 +389,19 @@ pub fn render_svg(
     let inner = WIDTH - 2.0 * MARGIN;
     let root = cmp.stats[0].pooled_mean.max(f64::MIN_POSITIVE);
     let scale = inner / root;
-    let (mut frames, mut hidden, mut hidden_flagged) = layout(cmp, scale);
-    // Rows deeper than MAX_ROWS are not drawn either (they are counted with the hidden frames).
+    let (mut frames, hidden, hidden_flagged) = layout(cmp, scale);
+    // Rows deeper than MAX_ROWS are not drawn either; they are reported separately.
+    let (mut deep, mut deep_flagged) = (0usize, 0usize);
     frames.retain(|f| {
         if f.depth < MAX_ROWS {
             return true;
         }
-        hidden += 1;
+        deep += 1;
         if matches!(
             cmp.stats[f.node as usize].verdict,
             Verdict::Regression | Verdict::Improvement
         ) {
-            hidden_flagged += 1;
+            deep_flagged += 1;
         }
         false
     });
@@ -544,7 +558,11 @@ pub fn render_svg(
             if skip > 0 {
                 parts.push(format!("… {skip} more"));
             }
-            parts.extend(names[skip..].iter().map(|n| crate::report::sanitize(n)));
+            parts.extend(
+                names[skip..]
+                    .iter()
+                    .map(|n| crate::report::sanitize(&clip(n, TIP_NAME_CHARS))),
+            );
             parts.join(" › ")
         };
         let tip = format!(
@@ -701,8 +719,13 @@ pub fn render_svg(
     } else {
         String::new()
     };
+    let deep_note = if deep > 0 {
+        format!(" · {deep} frames below row {MAX_ROWS} not drawn ({deep_flagged} flagged)")
+    } else {
+        String::new()
+    };
     let foot = format!(
-        "origin: flagged callees explain < half its change · width: mean inclusive weight ({} runs) · {hidden} frames < 0.1% hidden ({hidden_flagged} flagged){more}",
+        "origin: flagged callees explain < half its change · width: mean inclusive weight ({} runs) · {hidden} frames < 0.1% hidden ({hidden_flagged} flagged){deep_note}{more}",
         cmp.n_base + cmp.n_cand
     );
     let _ = writeln!(
@@ -710,6 +733,13 @@ pub fn render_svg(
         "<text class=\"t2\" x=\"{MARGIN}\" y=\"{foot_y}\">{}</text>\n</svg>",
         xml(&fit(&foot, fit_chars(inner + 6.0, 11.0)).unwrap_or_default())
     );
+    if out.len() as u64 > cmp.options.limits.max_output_bytes {
+        return Err(crate::Error::limit(
+            "report",
+            "report bytes (--max-output-bytes)",
+            cmp.options.limits.max_output_bytes,
+        ));
+    }
     Ok(out)
 }
 

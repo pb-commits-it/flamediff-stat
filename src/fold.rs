@@ -4,9 +4,15 @@ use std::fmt::Write as _;
 
 use crate::profile::{FrameTable, Profile};
 
-/// Render `profile` as canonical folded text. `fold(fold(x)) == fold(x)`.
-pub fn to_folded(profile: &Profile, table: &FrameTable) -> String {
-    let mut lines: Vec<(String, f64)> = profile
+/// Render `profile` as canonical folded text: one line per distinct stack, sorted, zero weights
+/// dropped; `fold(fold(x)) == fold(x)`.
+///
+/// Folded text cannot carry `;` inside a frame name (it is the separator) or control
+/// characters, which perf and pprof names may contain (Go generic shapes hold `;`). They are
+/// written as `⁏` (U+204F) and `�` (U+FFFD). If that maps two different stacks to the same text,
+/// the result would be ambiguous, so this returns [`crate::Error::Input`] instead.
+pub fn to_folded(profile: &Profile, table: &FrameTable) -> Result<String, crate::Error> {
+    let mut lines: Vec<(String, &[crate::FrameId], f64)> = profile
         .stacks
         .iter()
         .filter(|(_, w)| **w > 0.0)
@@ -18,24 +24,31 @@ pub fn to_folded(profile: &Profile, table: &FrameTable) -> String {
                 }
                 push_frame(&mut s, table.name(*f));
             }
-            (s, *w)
+            (s, &frames[..], *w)
         })
         .collect();
     lines.sort_by(|a, b| a.0.cmp(&b.0));
+    for pair in lines.windows(2) {
+        if pair[0].0 == pair[1].0 && pair[0].1 != pair[1].1 {
+            return Err(crate::Error::Input(format!(
+                "two different stacks fold to the same text ({}); frame names contain `;` or control characters that collide after escaping",
+                crate::report::sanitize(&pair[0].0)
+            )));
+        }
+    }
     let mut out = String::new();
-    for (s, w) in lines {
+    for (s, _, w) in lines {
         let _ = writeln!(out, "{s} {}", format_weight(w));
     }
-    out
+    Ok(out)
 }
 
-/// Frame names from perf or pprof may hold characters folded text cannot carry: `;` (the frame
-/// separator) and control characters are written as `\u{..}` escapes, so the output is one
-/// record per line and safe to print to a terminal.
 fn push_frame(out: &mut String, name: &str) {
     for c in name.chars() {
-        if c == ';' || c.is_control() {
-            out.push_str(&c.escape_unicode().to_string());
+        if c == ';' {
+            out.push('\u{204F}');
+        } else if c.is_control() {
+            out.push('\u{FFFD}');
         } else {
             out.push(c);
         }

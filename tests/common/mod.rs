@@ -17,7 +17,7 @@ pub fn parse_with(
 
 pub fn folded_with(bytes: &[u8], format: Option<Format>, opts: &ParseOptions) -> String {
     let (p, t) = parse_with(bytes, format, opts).expect("parse");
-    fold::to_folded(&p, &t)
+    fold::to_folded(&p, &t).unwrap()
 }
 
 pub fn varint(out: &mut Vec<u8>, mut v: u64) {

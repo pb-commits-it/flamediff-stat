@@ -227,6 +227,21 @@ pub(crate) fn parse(
     let mut strings: Vec<&[u8]> = Vec::new();
     let mut default_sample_type: u64 = 0;
 
+    // Every decoded element (sample, value, location id, line, function, string, type) counts
+    // against one budget, checked before it is stored.
+    let max_elements = opts.limits.max_pprof_elements;
+    let mut elements: u64 = 0;
+    let mut count = |n: u64| -> Result<(), Error> {
+        elements = elements.saturating_add(n);
+        if elements > max_elements {
+            return Err(Error::limit(
+                source,
+                "decoded pprof elements (--max-pprof-elements)",
+                max_elements,
+            ));
+        }
+        Ok(())
+    };
     let mut r = Reader::new(data, source);
     while !r.done() {
         let (field, wt) = r.key()?;
@@ -242,6 +257,7 @@ pub(crate) fn parse(
                         _ => m.skip(w)?,
                     }
                 }
+                count(1)?;
                 sample_types.push((ty, unit));
             }
             (2, 2) => {
@@ -258,6 +274,7 @@ pub(crate) fn parse(
                         _ => m.skip(w)?,
                     }
                 }
+                count(1 + s.locations.len() as u64 + s.values.len() as u64)?;
                 samples.push(s);
             }
             (4, 2) => {
@@ -294,6 +311,7 @@ pub(crate) fn parse(
                 if id == 0 {
                     return Err(r.err("location id 0"));
                 }
+                count(1 + lines.len() as u64)?;
                 if locations.insert(id, RawLocation { lines }).is_some() {
                     return Err(r.err(&format!("duplicate location id {id}")));
                 }
@@ -314,6 +332,7 @@ pub(crate) fn parse(
                 if id == 0 {
                     return Err(r.err("function id 0"));
                 }
+                count(1)?;
                 if functions
                     .insert(
                         id,
@@ -328,7 +347,10 @@ pub(crate) fn parse(
                     return Err(r.err(&format!("duplicate function id {id}")));
                 }
             }
-            (6, 2) => strings.push(r.bytes()?),
+            (6, 2) => {
+                count(1)?;
+                strings.push(r.bytes()?);
+            }
             (14, _) => default_sample_type = r.int(wt)?,
             (1 | 2 | 4 | 5 | 6, _) => {
                 return Err(r.err(&format!("field {field} with unexpected wire type {wt}")));
@@ -403,7 +425,6 @@ pub(crate) fn parse(
     for f in functions.values() {
         if string(f.filename)?.ends_with(".go") {
             is_go = true;
-            break;
         }
     }
     // Resolve each function to a frame id once.
@@ -469,6 +490,9 @@ pub(crate) fn parse(
             ));
         }
         let v = signed(s.values[chosen]);
+        if v as u64 > 1 << 53 {
+            return Err(Error::parse(source, None, "sample value exceeds 2^53"));
+        }
         let w = v as f64;
         if w > crate::limits::MAX_EXACT_WEIGHT {
             return Err(Error::parse(source, None, "sample value exceeds 2^53"));

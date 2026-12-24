@@ -18,7 +18,7 @@ fn parse(text: &str) -> Result<(Profile, FrameTable), Error> {
 
 fn folded(text: &str) -> String {
     let (p, t) = parse(text).expect("parse");
-    flamediff_stat::fold::to_folded(&p, &t)
+    flamediff_stat::fold::to_folded(&p, &t).unwrap()
 }
 
 #[test]
@@ -29,7 +29,7 @@ fn basic_stacks_and_duplicates_are_summed() {
     assert_eq!(p.meta.unit, "samples");
     assert_eq!(p.stacks.len(), 2);
     assert_eq!(
-        flamediff_stat::fold::to_folded(&p, &t),
+        flamediff_stat::fold::to_folded(&p, &t).unwrap(),
         "main;a 2\nmain;a;b 7\n"
     );
 }
@@ -59,6 +59,8 @@ fn bad_weights_are_rejected_with_line_numbers() {
         ("a 1e3\n", 1),
         ("a +3\n", 1),
         ("a 9007199254740993\n", 1),
+        ("a 9007199254740993.0\n", 1),
+        ("a 9007199254740992.5\n", 1),
         ("a\n", 1),
         ("a;;b 1\n", 1),
         ("a; 1\n", 1),
@@ -122,7 +124,7 @@ fn empty_stack_lines_count_as_unknown() {
     let (p, t) = parse("main;f 2\n 3\n").unwrap();
     assert_eq!(p.meta.unknown_weight, 3.0);
     assert_eq!(
-        flamediff_stat::fold::to_folded(&p, &t),
+        flamediff_stat::fold::to_folded(&p, &t).unwrap(),
         "[unknown] 3\nmain;f 2\n"
     );
 }
@@ -173,9 +175,38 @@ fn fold_escapes_separators_and_control_characters_from_other_formats() {
     let mut table = FrameTable::new(NormalizeOptions::none());
     let f = table.intern_raw("t", "a;b\u{1b}[31m").unwrap();
     let p = Profile::from_stacks("x", Format::Pprof, "samples", &[(vec![f], 2.0)]).unwrap();
-    let out = flamediff_stat::fold::to_folded(&p, &table);
-    assert_eq!(out, "a\\u{3b}b\\u{1b}[31m 2\n");
+    let out = flamediff_stat::fold::to_folded(&p, &table).unwrap();
+    assert_eq!(out, "a\u{204F}b\u{FFFD}[31m 2\n");
     assert!(!out.contains('\u{1b}'));
+    // folding the output again is stable
+    let mut t2 = FrameTable::new(NormalizeOptions::none());
+    let again = flamediff_stat::parse_profile(
+        "y",
+        out.as_bytes(),
+        Some(Format::Collapsed),
+        &ParseOptions::default(),
+        &mut t2,
+    )
+    .unwrap();
+    assert_eq!(flamediff_stat::fold::to_folded(&again, &t2).unwrap(), out);
+}
+
+#[test]
+fn fold_refuses_names_that_collide_after_escaping() {
+    let mut table = FrameTable::new(NormalizeOptions::none());
+    let a = table.intern_raw("t", "a;b").unwrap();
+    let b = table.intern_raw("t", "a\u{204F}b").unwrap();
+    let p = Profile::from_stacks(
+        "x",
+        Format::Pprof,
+        "samples",
+        &[(vec![a], 1.0), (vec![b], 1.0)],
+    )
+    .unwrap();
+    assert!(matches!(
+        flamediff_stat::fold::to_folded(&p, &table),
+        Err(Error::Input(_))
+    ));
 }
 
 #[test]

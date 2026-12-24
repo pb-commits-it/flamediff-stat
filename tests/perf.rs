@@ -105,7 +105,7 @@ fn mixed_events_are_rejected_unless_one_is_selected() {
         ..PerfOptions::default()
     });
     let (p, t) = parse_with(text.as_bytes(), Some(Format::PerfScript), &o).unwrap();
-    assert_eq!(flamediff_stat::fold::to_folded(&p, &t), "a;g 1\n");
+    assert_eq!(flamediff_stat::fold::to_folded(&p, &t).unwrap(), "a;g 1\n");
     assert_eq!(p.meta.skipped_records, 1);
 }
 
@@ -129,7 +129,7 @@ fn unknown_frames_and_samples_without_stacks() {
     let (p, t) = parse_with(text.as_bytes(), Some(Format::PerfScript), &opts()).unwrap();
     assert_eq!(p.meta.unknown_weight, 1.0);
     assert_eq!(
-        flamediff_stat::fold::to_folded(&p, &t),
+        flamediff_stat::fold::to_folded(&p, &t).unwrap(),
         "a 1\na;[unknown];[unknown] 1\n"
     );
 }
@@ -261,7 +261,7 @@ app 1 1.000004: 10 cycles: \n\t 10 g (/a)\n";
     let (p, t) = parse_with(text.as_bytes(), Some(Format::PerfScript), &opts()).unwrap();
     assert_eq!(p.meta.skipped_records, 2);
     assert_eq!(
-        flamediff_stat::fold::to_folded(&p, &t),
+        flamediff_stat::fold::to_folded(&p, &t).unwrap(),
         "app;f 1\napp;g 1\n"
     );
 }
@@ -283,4 +283,26 @@ fn inline_groups_are_bounded_by_the_stack_limit() {
         parse_with(text.as_bytes(), Some(Format::PerfScript), &o),
         Err(Error::Limit { .. })
     ));
+}
+
+#[test]
+fn recursion_with_inline_lines_between_entries_keeps_every_physical_frame() {
+    let text = "app 1 1.000001: 10 cycles: \n\t 20 rec+0x9 (/a)\n\t 20 helper+0x9 (inlined)\n\t 20 rec+0x9 (/a)\n\t 20 rec+0x9 (/a)\n\t 10 main (/a)\n";
+    assert_eq!(folded(text), "app;main;rec;rec;rec 1\n");
+}
+
+#[test]
+fn a_command_named_like_a_record_type_is_still_a_sample() {
+    let text = "PERF_RECORD_app 7 1.000001: 10 cycles: \n\t 10 f (/a)\n";
+    assert_eq!(folded(text), "PERF_RECORD_app;f 1\n");
+}
+
+#[test]
+fn periods_beyond_exact_range_are_rejected() {
+    let o = with_perf(PerfOptions {
+        weight: PerfWeight::Period,
+        ..PerfOptions::default()
+    });
+    let text = "a 1 1.000001: 9007199254740993 cycles: \n\t 10 f (/a)\n";
+    assert!(parse_with(text.as_bytes(), Some(Format::PerfScript), &o).is_err());
 }

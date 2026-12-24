@@ -135,3 +135,21 @@ fn quiet_comparison_renders_no_colour() {
     assert_eq!(svg.matches(" reg\"").count(), 2);
     assert_eq!(svg.matches(" imp\"").count(), 1);
 }
+
+#[test]
+fn rows_below_the_depth_cap_are_reported_separately() {
+    let mut t = FrameTable::new(NormalizeOptions::none());
+    let chain: String = (0..300)
+        .map(|i| format!("f{i}"))
+        .collect::<Vec<_>>()
+        .join(";");
+    let base = runs(&mut t, "b", 6, &[(&chain, 100.0)]);
+    let cand = runs(&mut t, "c", 6, &[(&chain, 100.0)]);
+    let cmp = compare(&base, &cand, &CompareOptions::default()).unwrap();
+    let svg = render_svg(&cmp, &t, Theme::Light).unwrap();
+    assert!(
+        svg.contains("0 frames &lt; 0.1% hidden"),
+        "width filter hid nothing"
+    );
+    assert!(svg.contains("frames below row 256 not drawn"));
+}

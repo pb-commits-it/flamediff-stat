@@ -393,7 +393,7 @@ fn cmd_fold(args: &FoldArgs) -> Result<ExitCode, Error> {
         profiles.push(loader.load(f)?);
     }
     let merged = fold::merge(&profiles).expect("at least one input")?;
-    let text = fold::to_folded(&merged, &loader.table);
+    let text = fold::to_folded(&merged, &loader.table)?;
     let mut out = std::io::stdout().lock();
     if out.write_all(text.as_bytes()).is_err() {
         // Closed pipe (e.g. `| head`): not an error for a printing command.

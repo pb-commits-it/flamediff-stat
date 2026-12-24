@@ -331,11 +331,11 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
             out.push(',');
         }
         first = false;
-        let names: Vec<String> = cmp
-            .path_names(node, table)
-            .into_iter()
-            .map(json_str)
-            .collect();
+        // Size of the path before it is built, so a deep chain fails the budget early.
+        let raw = cmp.path_names(node, table);
+        let est: usize = raw.iter().map(|n| n.len() + 4).sum();
+        over_budget(out.len() + est, cmp)?;
+        let names: Vec<String> = raw.into_iter().map(json_str).collect();
         let rel = if s.base_mean > 0.0 {
             json_num(s.delta_mean / s.base_mean)
         } else {
@@ -364,5 +364,6 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
         over_budget(out.len(), cmp)?;
     }
     out.push_str("\n  ]\n}\n");
+    over_budget(out.len(), cmp)?;
     Ok(out)
 }

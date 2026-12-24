@@ -20,6 +20,8 @@ pub struct Limits {
     pub max_runs_per_side: usize,
     /// Bootstrap work: resamples x tested paths x (run pairs + runs).
     pub max_bootstrap_work: u64,
+    /// Decoded pprof elements per file (samples, values, location ids, lines, functions, strings).
+    pub max_pprof_elements: u64,
     /// Cells of the node x run weight matrix (8 bytes each).
     pub max_matrix_cells: u64,
     /// Bytes of one rendered report (JSON or SVG).
@@ -37,6 +39,7 @@ impl Default for Limits {
             max_tree_nodes: 8_000_000,
             max_runs_per_side: 1_000,
             max_bootstrap_work: 4_000_000_000,
+            max_pprof_elements: 32 << 20,
             max_matrix_cells: 64 << 20,
             max_output_bytes: 256 << 20,
         }

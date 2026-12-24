@@ -127,6 +127,28 @@ fn parse_header(line: &str) -> Header<'_> {
     }
 }
 
+/// `PERF_RECORD_*` as the first token, or right after the `time:` token.
+fn is_side_band(line: &str) -> bool {
+    // Record type names are upper case: PERF_RECORD_LOST, PERF_RECORD_COMM, ...
+    let is_record = |t: &str| {
+        t.trim_end_matches(':')
+            .strip_prefix("PERF_RECORD_")
+            .is_some_and(|r| {
+                !r.is_empty()
+                    && r.bytes()
+                        .all(|b| b.is_ascii_uppercase() || b == b'_' || b.is_ascii_digit())
+            })
+    };
+    let toks: Vec<&str> = line.split_ascii_whitespace().take(16).collect();
+    if toks.first().is_some_and(|t| is_record(t)) {
+        return true;
+    }
+    toks.iter()
+        .position(|t| is_time_token(t))
+        .and_then(|i| toks.get(i + 1))
+        .is_some_and(|t| is_record(t))
+}
+
 struct FrameLine<'a> {
     addr: Option<&'a str>,
     sym: &'a str,
@@ -319,8 +341,12 @@ pub(crate) fn parse(
             // Lines describe one stack entry only when they share an address and at least one
             // of them is an inlined expansion; two physical lines with the same address are two
             // entries (recursion returning to the same call site).
+            // A group holds at most one physical line plus the inlined lines around it.
+            let has_physical = group.iter().any(|g| !g.inlined);
             let same_entry = match (group.last(), f.addr) {
-                (Some(prev), Some(a)) => prev.addr == Some(a) && (f.inlined || prev.inlined),
+                (Some(prev), Some(a)) => {
+                    prev.addr == Some(a) && (f.inlined || (prev.inlined && !has_physical))
+                }
                 _ => false,
             };
             if !same_entry {
@@ -355,11 +381,7 @@ pub(crate) fn parse(
         }
         // Side-band records (`PERF_RECORD_LOST`, `PERF_RECORD_COMM`, ... as printed by
         // `--show-lost-events` / `--show-task-events`) may be preceded by comm, tid and time.
-        if trimmed.starts_with('#')
-            || trimmed
-                .split_ascii_whitespace()
-                .any(|t| t.starts_with("PERF_RECORD_"))
-        {
+        if trimmed.starts_with('#') || is_side_band(trimmed) {
             profile.meta.skipped_records += 1;
             continue;
         }
@@ -398,7 +420,7 @@ pub(crate) fn parse(
         block_weight = match p.weight {
             PerfWeight::Samples => 1.0,
             PerfWeight::Period => match h.period {
-                Some(v) if (v as f64) <= crate::limits::MAX_EXACT_WEIGHT => v as f64,
+                Some(v) if v <= 1 << 53 => v as f64,
                 Some(_) => {
                     return Err(Error::parse(source, Some(line_no), "period exceeds 2^53"));
                 }

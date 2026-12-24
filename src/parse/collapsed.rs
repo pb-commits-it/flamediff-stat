@@ -83,6 +83,13 @@ pub(crate) fn parse_weight(tok: &str) -> Result<f64, String> {
         }
         return Ok(v as f64);
     }
+    // integer part checked before any floating-point rounding
+    let int_part: u64 = int.parse().map_err(|_| too_big())?;
+    if int_part > 1 << 53
+        || (int_part == 1 << 53 && frac.is_some_and(|f| f.bytes().any(|b| b != b'0')))
+    {
+        return Err(too_big());
+    }
     let v: f64 = tok.parse().map_err(|_| too_big())?;
     if !v.is_finite() || v > MAX_EXACT_WEIGHT {
         return Err(too_big());
