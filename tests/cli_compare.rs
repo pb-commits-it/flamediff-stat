@@ -11,7 +11,7 @@ fn corpus(source: &str, variant: &str, range: std::ops::RangeInclusive<u32>) -> 
     let ext = if source == "pprof" { "pb.gz" } else { "folded" };
     range
         .map(|i| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            PathBuf::from(manifest_dir())
                 .join("bench/corpus")
                 .join(source)
                 .join(format!("{variant}-{i:02}.{ext}"))
@@ -129,7 +129,7 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
         err.contains("limit exceeded") && err.contains("--max-pprof-elements"),
         "{err}"
     );
-    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/cli.rs")).unwrap();
+    let src = std::fs::read_to_string(format!("{}/src/cli.rs", manifest_dir())).unwrap();
     for lib in [
         "src/limits.rs",
         "src/parse/pprof.rs",
@@ -141,8 +141,7 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
         "src/tree.rs",
         "src/profile.rs",
     ] {
-        let text =
-            std::fs::read_to_string(format!("{}/{lib}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let text = std::fs::read_to_string(format!("{}/{lib}", manifest_dir())).unwrap();
         for (i, _) in text.match_indices("(--max-") {
             let flag: String = text[i + 1..]
                 .chars()
@@ -155,4 +154,11 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
             );
         }
     }
+}
+
+/// The package directory at run time (cargo sets it for every test process). Unlike the
+/// compile-time `env!`, this stays right when a shared target directory reuses a test binary
+/// built from another checkout of the same sources.
+fn manifest_dir() -> String {
+    std::env::var("CARGO_MANIFEST_DIR").expect("run the tests through cargo")
 }

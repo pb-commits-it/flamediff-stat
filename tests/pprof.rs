@@ -425,7 +425,7 @@ fn every_sample_column_is_validated() {
 #[test]
 fn frame_ids_and_output_are_deterministic_across_processes() {
     // Separate processes get differently seeded hash maps; reports must still be identical.
-    let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/corpus/pprof");
+    let corpus = std::path::PathBuf::from(manifest_dir()).join("bench/corpus/pprof");
     let run = || {
         let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_flamediff-stat"));
         cmd.arg("compare").arg("-b");
@@ -478,4 +478,11 @@ fn decoded_elements_are_budgeted() {
         parse_with(&pb.encode(), Some(Format::Pprof), &o),
         Err(Error::Limit { .. })
     ));
+}
+
+/// The package directory at run time (cargo sets it for every test process). Unlike the
+/// compile-time `env!`, this stays right when a shared target directory reuses a test binary
+/// built from another checkout of the same sources.
+fn manifest_dir() -> String {
+    std::env::var("CARGO_MANIFEST_DIR").expect("run the tests through cargo")
 }
