@@ -1,5 +1,4 @@
 inputs: 10 + 10 perf script files, 39461512 bytes
-load: 22.48 25.28 25.44
 "nodes": 144, "tested": 24
 Command exited with non-zero status 1
 run 1: wall 0.12 s, peak RSS 7816 KiB

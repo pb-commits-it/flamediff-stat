@@ -6,8 +6,8 @@ Tell a real performance regression from profiler noise, one call path at a time.
 (`perf script`, pprof, or folded stacks from py-spy, inferno and `stackcollapse-*`), aligns the
 call trees across builds, and tests every call path with a rank test, a false-discovery-rate
 correction and a robust effect-size interval. It prints a table, writes JSON, draws a
-differential icicle, and exits `1` only when a regression passes every gate. One static binary,
-no server.
+differential icicle, and exits `1` only when a regression passes every gate. Single self-contained
+CLI binary, no server.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/perf-slow10-dark.svg">
@@ -96,8 +96,8 @@ better (see Power).
 The tables come from
 `cargo run --release --example experiments -- bench/holdout bench/results/holdout.json`
 (`bench/results/`) and `bench/results/full-20v20.txt` at commit `4f93dd2`, default settings and a
-fixed seed, on profiles recorded by `bench/record.sh` on one AMD Ryzen 7 9700X (Linux 7.0;
-1-minute load 3 to 6 while recording, 12 to 26 while analysing; GPU: not used). The defaults were
+fixed seed, on profiles recorded by `bench/record.sh` on an 8-core x86_64 Linux machine under
+background CPU load. The defaults were
 frozen after a pilot on a first recording (`bench/corpus`) and are evaluated here on a second,
 independently recorded **holdout** corpus (`bench/holdout`, 20 runs per variant, interleaved).
 Run-to-run noise on this host is high: the coefficient of variation of run totals is 12.2%
@@ -152,7 +152,7 @@ normalized to the same name (`<alloc::raw_vec::RawVecInner>::finish_grow`).
 
 **Cost** (`bench/results/throughput.txt`): `compare` on 10 + 10 raw `perf script` files
 (39.5 MB, 144 call-tree nodes, 24 tested paths, B = 2000) took 0.11 to 0.13 s wall with 7.6 MiB
-peak RSS over 5 runs (release build, load 22).
+peak RSS over 5 runs (release build, under background CPU load).
 
 ## Inputs
 
@@ -200,6 +200,18 @@ cargo run --release --example experiments -- bench/holdout bench/results/holdout
 bench/throughput.sh     # reads the raw perf files under bench/out/holdout
 bench/make_assets.sh    # the figures in assets/
 CHROME_DIR=/opt/google/chrome NODE_DIR=/path/to/node tools/ui/container.sh out/   # axe, Lighthouse, fonts
+```
+
+Default release builds link dynamically against the host `libc`; for a static Linux binary,
+target `musl` (`rustup target add x86_64-unknown-linux-musl && cargo build --release --locked --target x86_64-unknown-linux-musl`).
+
+To strip local source and Cargo registry paths when building a release binary outside
+`scripts/verify.sh`:
+
+```sh
+RUSTFLAGS="--remap-path-prefix=${HOME}=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/src" \
+  cargo build --locked --release
+strings target/release/flamediff-stat | grep -c /home/   # expect 0
 ```
 
 `bench/corpus/README.md` describes the recordings. The embedded font is a subset of IBM Plex Mono

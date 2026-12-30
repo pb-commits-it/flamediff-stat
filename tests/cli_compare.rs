@@ -156,6 +156,135 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
     }
 }
 
+#[test]
+fn readme_does_not_claim_default_binary_is_static() {
+    let readme = std::fs::read_to_string(format!("{}/README.md", manifest_dir())).unwrap();
+    let collapsed = readme
+        .to_ascii_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        !collapsed.contains("one static binary"),
+        "README.md must not claim the default glibc-linked build is \"one static binary\""
+    );
+    for sentence in collapsed.split('.') {
+        if sentence.contains("static binary") || sentence.contains("static linux binary") {
+            assert!(
+                sentence.contains("musl"),
+                "README.md sentence claiming a static binary must scope it to musl: {sentence}"
+            );
+        }
+    }
+}
+
+#[test]
+fn binary_path_checker_rejects_leaked_builder_paths_and_accepts_remapped() {
+    struct TempFileGuard(PathBuf);
+    impl Drop for TempFileGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    let script = PathBuf::from(manifest_dir()).join("scripts/check_binary_paths.py");
+    let pid = std::process::id();
+    let leaked_path = std::env::temp_dir().join(format!("fds-check-leaked-{pid}.bin"));
+    let prefix_path = std::env::temp_dir().join(format!("fds-check-prefix-{pid}.bin"));
+    let clean_path = std::env::temp_dir().join(format!("fds-check-clean-{pid}.bin"));
+    let _guards = (
+        TempFileGuard(leaked_path.clone()),
+        TempFileGuard(prefix_path.clone()),
+        TempFileGuard(clean_path.clone()),
+    );
+
+    // Construct synthetic home-directory path dynamically so no tracked source file holds one.
+    let leaked_bytes = [
+        "\0",
+        "/",
+        "home",
+        "/builder/.cargo/registry/src/clap/lib.rs\0",
+    ]
+    .concat();
+    std::fs::write(&leaked_path, leaked_bytes.as_bytes()).unwrap();
+    std::fs::write(&prefix_path, b"\0/custom-build-root/src/main.rs\0").unwrap();
+    std::fs::write(
+        &clean_path,
+        b"\0/cargo/registry/src/clap/lib.rs\0/src/main.rs\0",
+    )
+    .unwrap();
+
+    let leaked_out = Command::new("python3")
+        .arg(&script)
+        .arg(&leaked_path)
+        .output()
+        .unwrap();
+    assert_eq!(
+        leaked_out.status.code(),
+        Some(1),
+        "checker must exit 1 on binary containing embedded home-directory path"
+    );
+
+    let prefix_out = Command::new("python3")
+        .arg(&script)
+        .arg(&prefix_path)
+        .args(["--forbid-prefix", "/custom-build-root"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        prefix_out.status.code(),
+        Some(1),
+        "checker must exit 1 on binary containing forbidden prefix"
+    );
+
+    let clean_out = Command::new("python3")
+        .arg(&script)
+        .arg(&clean_path)
+        .args(["--forbid-prefix", "/custom-build-root"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        clean_out.status.code(),
+        Some(0),
+        "checker must accept remapped binary: {}",
+        String::from_utf8_lossy(&clean_out.stderr)
+    );
+}
+
+#[test]
+fn docs_do_not_expose_host_specs_or_live_load_averages() {
+    let root = manifest_dir();
+    for rel in [
+        "README.md",
+        "bench/corpus/README.md",
+        "bench/holdout/README.md",
+        "bench/results/throughput.txt",
+    ] {
+        let text = std::fs::read_to_string(format!("{root}/{rel}")).unwrap();
+        let lower = text.to_ascii_lowercase();
+        for forbidden in [
+            "ryzen",
+            "9700x",
+            "linux 7.0",
+            "1-minute",
+            "gpu: not used",
+            "load 22",
+        ] {
+            assert!(
+                !lower.contains(forbidden),
+                "{rel} must not contain host hardware spec or live load snapshot ({forbidden:?})"
+            );
+        }
+        for (idx, line) in lower.lines().enumerate() {
+            assert!(
+                !line.trim_start().starts_with("load: "),
+                "{rel}:{}: must not contain live /proc/loadavg snapshot",
+                idx + 1
+            );
+        }
+    }
+}
+
 /// The package directory at run time (cargo sets it for every test process). Unlike the
 /// compile-time `env!`, this stays right when a shared target directory reuses a test binary
 /// built from another checkout of the same sources.

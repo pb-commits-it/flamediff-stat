@@ -13,7 +13,9 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 bytes=$(cat "${BASE[@]}" "${CAND[@]}" | wc -c)
 echo "inputs: ${#BASE[@]} + ${#CAND[@]} perf script files, ${bytes} bytes"
-echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
+if [ "${PRINT_LOAD:-0}" = "1" ]; then
+  echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
+fi
 # exit 1 means "regression found" and is expected here; anything else is a failure
 "${BIN}" compare -b "${BASE[@]}" -c "${CAND[@]}" --json "${TMP}/report.json" >/dev/null || [ $? -eq 1 ]
 grep -o '"nodes": [0-9]*, "tested": [0-9]*' "${TMP}/report.json"

@@ -20,5 +20,5 @@ The Rust variants are separate builds (`--features slow3|slow10`), so every symb
 and crate disambiguator differs between `base` and the candidates. perf folded files keep the
 symbols exactly as recorded (v0-mangled, with crate disambiguators); only perf's `+0x..`
 instruction offsets were removed, because they turn every sampled address into its own frame.
-py-spy files keep line numbers. Recorded on one AMD Ryzen 7 9700X (8 cores), Linux 7.0, while other
-jobs were running (1-minute load 13–26 during recording).
+py-spy files keep line numbers. Recorded on an 8-core x86_64 Linux machine while other background
+CPU jobs were running.
