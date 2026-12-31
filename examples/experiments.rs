@@ -1,7 +1,7 @@
 //! Reproducible experiments behind the README numbers.
 //!
 //! ```text
-//! cargo run --release --example experiments -- <corpus-dir> <out.json> [--alpha A] [--splits K] [--synthetic N]
+//! cargo run --release --example experiments -- <corpus-dir> <out.json> [--alpha A] [--splits K] [--synthetic N] [--adversarial N]
 //! ```
 //!
 //! `<corpus-dir>` holds `perf/`, `pprof/`, `pyspy/` with `base-NN`, `slow3-NN`, `slow10-NN` runs
@@ -13,9 +13,14 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use flamediff_stat::limits::MAX_EXACT_WEIGHT;
+use flamediff_stat::multi::{
+    MetricChannel, MetricKind, MultiCompareOptions, TradeoffKind, compare_multi,
+};
 use flamediff_stat::normalize::NormalizeOptions;
 use flamediff_stat::report::{json_num, json_str};
-use flamediff_stat::stats::{Rng, mean};
+use flamediff_stat::stats::stability::{SARLE_BIMODALITY_THRESHOLD, sarle_bimodality};
+use flamediff_stat::stats::{CiMethod, Fdr, Rng, mean};
 use flamediff_stat::tree::CallTree;
 use flamediff_stat::{
     CompareOptions, Comparison, Format, FrameTable, Metric, ParseOptions, Profile, Verdict,
@@ -29,6 +34,7 @@ struct Args {
     metric: Option<String>,
     splits: u32,
     synthetic: u32,
+    adversarial: u32,
 }
 
 fn parse_args() -> Args {
@@ -42,6 +48,7 @@ fn parse_args() -> Args {
         metric: None,
         splits: 200,
         synthetic: 2000,
+        adversarial: 0,
     };
     while let Some(flag) = it.next() {
         let v = it.next().expect("flag value");
@@ -50,6 +57,7 @@ fn parse_args() -> Args {
             "--metric" => a.metric = Some(v),
             "--splits" => a.splits = v.parse().unwrap(),
             "--synthetic" => a.synthetic = v.parse().unwrap(),
+            "--adversarial" => a.adversarial = v.parse().unwrap(),
             _ => panic!("unknown flag {flag}"),
         }
     }
@@ -560,6 +568,296 @@ fn synthetic(opts: &CompareOptions, experiments: u32) -> String {
     format!("[{}]", parts.join(", "))
 }
 
+fn adversarial(opts: &CompareOptions, trials: u32) -> String {
+    let mut table = FrameTable::new(NormalizeOptions::none());
+    let synth = Synth::new(&mut table);
+    let t = u64::from(trials);
+    let fast_opts = CompareOptions {
+        bootstrap: opts.bootstrap.min(500),
+        ..opts.clone()
+    };
+
+    // 1. Bimodal regime-switching null + Sarle bimodality rate
+    let mut rng1 = Rng::new(0xade0_0001);
+    let mut id = 0u64;
+    let (mut bi_flags, mut bi_sarle) = (0u64, 0u64);
+    for _ in 0..trials {
+        let mut b = Vec::with_capacity(12);
+        let mut c = Vec::with_capacity(12);
+        let mut bt = Vec::with_capacity(12);
+        for _ in 0..12 {
+            id += 1;
+            let mb = if rng1.unit() < 0.70 { 1.0 } else { 1.45 };
+            let stacks_b: Vec<(Vec<u32>, f64)> = synth
+                .leaves
+                .iter()
+                .map(|(p, l)| {
+                    let jitter = (0.03 * normal(&mut rng1)).exp();
+                    (p.clone(), poisson(&mut rng1, l * mb * jitter))
+                })
+                .collect();
+            let pb = Profile::from_stacks(
+                &format!("bi-b-{id}"),
+                Format::Collapsed,
+                "samples",
+                &stacks_b,
+            )
+            .unwrap();
+            bt.push(pb.meta.total_weight);
+            b.push(pb);
+
+            id += 1;
+            let mc = if rng1.unit() < 0.70 { 1.0 } else { 1.45 };
+            let stacks_c: Vec<(Vec<u32>, f64)> = synth
+                .leaves
+                .iter()
+                .map(|(p, l)| {
+                    let jitter = (0.03 * normal(&mut rng1)).exp();
+                    (p.clone(), poisson(&mut rng1, l * mc * jitter))
+                })
+                .collect();
+            c.push(
+                Profile::from_stacks(
+                    &format!("bi-c-{id}"),
+                    Format::Collapsed,
+                    "samples",
+                    &stacks_c,
+                )
+                .unwrap(),
+            );
+        }
+        if sarle_bimodality(&bt) > SARLE_BIMODALITY_THRESHOLD {
+            bi_sarle += 1;
+        }
+        let cmp = compare(&b, &c, &fast_opts).unwrap();
+        if cmp.regressions() + cmp.improvements() > 0 {
+            bi_flags += 1;
+        }
+    }
+    let (bi_lo, bi_hi) = clopper_pearson(bi_flags, t);
+
+    // 2. Heavy-tailed non-negative noise null
+    let mut rng2 = Rng::new(0xade0_0002);
+    let mut ht_flags = 0u64;
+    for _ in 0..trials {
+        let mut b = Vec::with_capacity(12);
+        let mut c = Vec::with_capacity(12);
+        for _ in 0..12 {
+            let draw = |rng: &mut Rng| -> f64 {
+                if rng.unit() < 0.90 {
+                    (0.05 * normal(rng)).exp()
+                } else {
+                    rng.unit().max(1e-6).powf(-1.0 / 2.5).min(50.0)
+                }
+            };
+            id += 1;
+            let mb = draw(&mut rng2);
+            let sb: Vec<(Vec<u32>, f64)> = synth
+                .leaves
+                .iter()
+                .map(|(p, l)| {
+                    (
+                        p.clone(),
+                        poisson(&mut rng2, l * mb).min(MAX_EXACT_WEIGHT / 64.0),
+                    )
+                })
+                .collect();
+            b.push(
+                Profile::from_stacks(&format!("ht-b-{id}"), Format::Collapsed, "samples", &sb)
+                    .unwrap(),
+            );
+            id += 1;
+            let mc = draw(&mut rng2);
+            let sc: Vec<(Vec<u32>, f64)> = synth
+                .leaves
+                .iter()
+                .map(|(p, l)| {
+                    (
+                        p.clone(),
+                        poisson(&mut rng2, l * mc).min(MAX_EXACT_WEIGHT / 64.0),
+                    )
+                })
+                .collect();
+            c.push(
+                Profile::from_stacks(&format!("ht-c-{id}"), Format::Collapsed, "samples", &sc)
+                    .unwrap(),
+            );
+        }
+        let cmp = compare(&b, &c, &fast_opts).unwrap();
+        if cmp.regressions() + cmp.improvements() > 0 {
+            ht_flags += 1;
+        }
+    }
+    let (ht_lo, ht_hi) = clopper_pearson(ht_flags, t);
+
+    // 3. Zero-inflated tie-heavy null
+    let mut rng3 = Rng::new(0xade0_0003);
+    let mut zi_flags = 0u64;
+    for _ in 0..trials {
+        let mut b = Vec::with_capacity(10);
+        let mut c = Vec::with_capacity(10);
+        for _ in 0..10 {
+            let mk = |rng: &mut Rng, tag: &str, id: u64| {
+                let mut stacks = vec![(synth.leaves[0].0.clone(), poisson(rng, 500.0).max(1.0))];
+                for (p, _) in synth.leaves.iter().skip(1).take(12) {
+                    let w = if rng.unit() < 0.60 {
+                        0.0
+                    } else {
+                        poisson(rng, 80.0)
+                    };
+                    stacks.push((p.clone(), w));
+                }
+                Profile::from_stacks(
+                    &format!("{tag}-{id}"),
+                    Format::Collapsed,
+                    "samples",
+                    &stacks,
+                )
+                .unwrap()
+            };
+            id += 1;
+            b.push(mk(&mut rng3, "zi-b", id));
+            id += 1;
+            c.push(mk(&mut rng3, "zi-c", id));
+        }
+        let cmp = compare(&b, &c, &fast_opts).unwrap();
+        if cmp.regressions() + cmp.improvements() > 0 {
+            zi_flags += 1;
+        }
+    }
+    let (zi_lo, zi_hi) = clopper_pearson(zi_flags, t);
+
+    // 4. Right-skewed BCa vs Percentile CI coverage on the exact same trials
+    let leaf = 2usize;
+    let target_path = &synth.leaves[leaf].0;
+    let skew_synth = Synth {
+        leaves: synth.leaves.clone(),
+        sigma_run: 0.20,
+        sigma_path: 0.05,
+    };
+    let truth = skew_synth.population_hl(&mut Rng::new(0xade0_4004), leaf, 0.15);
+    let mut rng4 = Rng::new(0xade0_0004);
+    let bca_opts = CompareOptions {
+        ci_method: CiMethod::Bca,
+        ..fast_opts.clone()
+    };
+    let pct_opts = CompareOptions {
+        ci_method: CiMethod::Percentile,
+        ..fast_opts.clone()
+    };
+    let (mut bca_cov, mut pct_cov, mut cov_n) = (0u64, 0u64, 0u64);
+    for _ in 0..trials {
+        let mut b = Vec::with_capacity(12);
+        let mut c = Vec::with_capacity(12);
+        for _ in 0..12 {
+            id += 1;
+            b.push(skew_synth.run(&mut rng4, id, None));
+            id += 1;
+            c.push(skew_synth.run(&mut rng4, id, Some((leaf, 0.15))));
+        }
+        let cb = compare(&b, &c, &bca_opts).unwrap();
+        let cp = compare(&b, &c, &pct_opts).unwrap();
+        if let (Some(sb), Some(sp)) = (
+            cb.stats
+                .iter()
+                .find(|s| cb.tree.path(s.node) == *target_path && s.verdict != Verdict::Untested),
+            cp.stats
+                .iter()
+                .find(|s| cp.tree.path(s.node) == *target_path && s.verdict != Verdict::Untested),
+        ) {
+            cov_n += 1;
+            if sb.ci.0 <= truth && truth <= sb.ci.1 {
+                bca_cov += 1;
+            }
+            if sp.ci.0 <= truth && truth <= sp.ci.1 {
+                pct_cov += 1;
+            }
+        }
+    }
+    let (bca_lo, bca_hi) = clopper_pearson(bca_cov, cov_n.max(1));
+    let (pct_lo, pct_hi) = clopper_pearson(pct_cov, cov_n.max(1));
+
+    // 5. Multi-metric global FDR null + CPU/Alloc tradeoff recall
+    let mut rng5 = Rng::new(0xade0_0005);
+    let m_opts = MultiCompareOptions {
+        compare: CompareOptions {
+            fdr: Fdr::Bh,
+            ..fast_opts
+        },
+        global_fdr: true,
+    };
+    let (mut mm_null_flags, mut mm_tradeoff_hits) = (0u64, 0u64);
+    for _ in 0..trials {
+        let mut mk_ch = |rng: &mut Rng, name: &str, kind: MetricKind, shift: Option<f64>| {
+            let mut b = Vec::with_capacity(12);
+            let mut c = Vec::with_capacity(12);
+            for _ in 0..12 {
+                id += 1;
+                b.push(synth.run(rng, id, None));
+                id += 1;
+                c.push(synth.run(rng, id, shift.map(|s| (0, s))));
+            }
+            MetricChannel {
+                name: name.into(),
+                kind,
+                baseline: b,
+                candidate: c,
+            }
+        };
+        let null_ch = vec![
+            mk_ch(&mut rng5, "cpu", MetricKind::Cpu, None),
+            mk_ch(&mut rng5, "alloc", MetricKind::Allocations, None),
+            mk_ch(&mut rng5, "offcpu", MetricKind::OffCpu, None),
+        ];
+        let r_null = compare_multi(&null_ch, &m_opts).unwrap();
+        if r_null.total_regressions() + r_null.total_improvements() > 0 {
+            mm_null_flags += 1;
+        }
+        let tr_ch = vec![
+            mk_ch(&mut rng5, "cpu", MetricKind::Cpu, Some(-0.20)),
+            mk_ch(&mut rng5, "alloc", MetricKind::Allocations, Some(0.30)),
+            mk_ch(&mut rng5, "offcpu", MetricKind::OffCpu, None),
+        ];
+        let r_tr = compare_multi(&tr_ch, &m_opts).unwrap();
+        if r_tr
+            .cross_metric
+            .iter()
+            .any(|cm| cm.tradeoff == TradeoffKind::CpuAllocTradeoff)
+        {
+            mm_tradeoff_hits += 1;
+        }
+    }
+    let (mm_lo, mm_hi) = clopper_pearson(mm_null_flags, t);
+    let (tr_lo, tr_hi) = clopper_pearson(mm_tradeoff_hits, t);
+
+    format!(
+        "{{\"trials\": {trials}, \"bimodal\": {{\"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}], \"sarle_trigger_rate\": {}}}, \"heavy_tailed\": {{\"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}]}}, \"zero_inflated\": {{\"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}]}}, \"right_skewed_ci\": {{\"tested\": {cov_n}, \"truth_hl\": {}, \"bca_coverage\": {}, \"bca_ci95\": [{}, {}], \"percentile_coverage\": {}, \"percentile_ci95\": [{}, {}]}}, \"multi_metric\": {{\"null_fwer\": {}, \"null_fwer_ci95\": [{}, {}], \"cpu_alloc_tradeoff_recall\": {}, \"tradeoff_recall_ci95\": [{}, {}]}}}}",
+        json_num(bi_flags as f64 / t as f64),
+        json_num(bi_lo),
+        json_num(bi_hi),
+        json_num(bi_sarle as f64 / t as f64),
+        json_num(ht_flags as f64 / t as f64),
+        json_num(ht_lo),
+        json_num(ht_hi),
+        json_num(zi_flags as f64 / t as f64),
+        json_num(zi_lo),
+        json_num(zi_hi),
+        json_num(truth),
+        json_num(bca_cov as f64 / cov_n.max(1) as f64),
+        json_num(bca_lo),
+        json_num(bca_hi),
+        json_num(pct_cov as f64 / cov_n.max(1) as f64),
+        json_num(pct_lo),
+        json_num(pct_hi),
+        json_num(mm_null_flags as f64 / t as f64),
+        json_num(mm_lo),
+        json_num(mm_hi),
+        json_num(mm_tradeoff_hits as f64 / t as f64),
+        json_num(tr_lo),
+        json_num(tr_hi),
+    )
+}
+
 fn main() {
     let a = parse_args();
     let mut opts = CompareOptions::default();
@@ -591,8 +889,13 @@ fn main() {
     } else {
         "[]".into()
     };
+    let adv = if a.adversarial > 0 {
+        adversarial(&opts, a.adversarial)
+    } else {
+        "null".into()
+    };
     let json = format!(
-        "{{\n  \"schema\": 1,\n  \"settings\": {{\"alpha\": {}, \"min_weight\": {}, \"min_delta\": {}, \"bootstrap\": {}, \"ci_level\": {}, \"fdr\": \"bh\", \"metric\": {}, \"splits\": {}}},\n  \"sources\": [\n    {}\n  ],\n  \"alignment_perf_base_vs_slow10\": {},\n  \"synthetic\": {},\n  \"elapsed_s\": {}\n}}\n",
+        "{{\n  \"schema\": 1,\n  \"settings\": {{\"alpha\": {}, \"min_weight\": {}, \"min_delta\": {}, \"bootstrap\": {}, \"ci_level\": {}, \"fdr\": \"bh\", \"metric\": {}, \"splits\": {}}},\n  \"sources\": [\n    {}\n  ],\n  \"alignment_perf_base_vs_slow10\": {},\n  \"synthetic\": {},\n  \"adversarial\": {},\n  \"elapsed_s\": {}\n}}\n",
         json_num(opts.alpha),
         json_num(opts.min_weight),
         json_num(opts.min_delta),
@@ -603,6 +906,7 @@ fn main() {
         sources.join(",\n    "),
         align,
         synth,
+        adv,
         json_num(t0.elapsed().as_secs_f64())
     );
     std::fs::write(&a.out, json).unwrap();
