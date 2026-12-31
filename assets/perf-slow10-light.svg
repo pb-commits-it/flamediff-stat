@@ -14,10 +14,10 @@ svg{--paper:#EDEBE6;--ink:#1B1B22;--ink3:#52525C;--rule:#BDBBB6;--rl:#A82B16;--b
 <g aria-hidden="true">
 <g class="f ra reg"><title>all
 mean per run: baseline 1,882 · candidate 1,998 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">+6.6% all</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">+6.6% all</text></g>
 <g class="f ra reg"><title>workload
 mean per run: baseline 1,882 · candidate 1,998 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="24.00" y="114.0" width="1152.00" height="17"/><text x="27.00" y="126.5">+6.6% workload</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="24.00" y="114.0" width="1152.00" height="17"/><text x="27.00" y="126.5">+6.6% workload</text></g>
 <g class="f n0"><title>workload › [unknown]
 mean per run: baseline 6.050 · candidate 6 (−0.8%)
 not tested (below --min-weight)</title><rect x="24.00" y="132.0" width="3.58" height="17"/></g>
@@ -29,37 +29,37 @@ mean per run: baseline 2.350 · candidate 2.550 (+8.5%)
 not tested (below --min-weight)</title><rect x="24.00" y="168.0" width="1.46" height="17"/></g>
 <g class="f ra reg"><title>workload › _start
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.3%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="132.0" width="1148.38" height="17"/><text x="30.58" y="144.5">+6.6% _start</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.3%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="132.0" width="1148.38" height="17"/><text x="30.58" y="144.5">+6.6% _start</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.0%, +7.7%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="150.0" width="1148.38" height="17"/><text x="30.58" y="162.5">+6.6% __libc_start_main</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.0%, +7.7%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="150.0" width="1148.38" height="17"/><text x="30.58" y="162.5">+6.6% __libc_start_main</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown]
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.7%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="168.0" width="1148.38" height="17"/><text x="30.58" y="180.5">+6.6% [unknown]</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.7%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="168.0" width="1148.38" height="17"/><text x="30.58" y="180.5">+6.6% [unknown]</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="186.0" width="1148.38" height="17"/><text x="30.58" y="198.5">+6.6% main</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="186.0" width="1148.38" height="17"/><text x="30.58" y="198.5">+6.6% main</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.0%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="204.0" width="1148.38" height="17"/><text x="30.58" y="216.5">+6.6% std::rt::lang_start_internal</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.0%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="204.0" width="1148.38" height="17"/><text x="30.58" y="216.5">+6.6% std::rt::lang_start_internal</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0}
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="222.0" width="1148.38" height="17"/><text x="30.58" y="234.5">+6.6% std::rt::lang_start::&lt;()&gt;::{closure#0}</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="222.0" width="1148.38" height="17"/><text x="30.58" y="234.5">+6.6% std::rt::lang_start::&lt;()&gt;::{closure#0}</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt;
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.7%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="240.0" width="1148.38" height="17"/><text x="30.58" y="252.5">+6.6% std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt;</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.1%, +7.7%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="240.0" width="1148.38" height="17"/><text x="30.58" y="252.5">+6.6% std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt;</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.3%, +7.7%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="258.0" width="1148.38" height="17"/><text x="30.58" y="270.5">+6.6% fds_workload::main</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.3%, +7.7%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="258.0" width="1148.38" height="17"/><text x="30.58" y="270.5">+6.6% fds_workload::main</text></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round
 mean per run: baseline 1,875 · candidate 1,991 (+6.2%)
-regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6</title><rect x="27.58" y="276.0" width="1148.33" height="17"/><text x="30.58" y="288.5">+6.6% fds_workload::round</text></g>
+regression · HL shift +6.6% of total, 95% CI [+5.2%, +7.8%] · p 1.57e-6 · q 2.30e-6 · Cliff&apos;s d +0.81 · LOO stable</title><rect x="27.58" y="276.0" width="1148.33" height="17"/><text x="30.58" y="288.5">+6.6% fds_workload::round</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › core::slice::sort::unstable::quicksort::quicksort::&lt;u64, &lt;u64 as core::cmp::PartialOrd&gt;::lt&gt;
 mean per run: baseline 178.300 · candidate 172.800 (−3.1%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.7%, +0.3%] · p 3.58e-1 · q 4.25e-1</title><rect x="27.58" y="294.0" width="104.27" height="17"/><text x="30.58" y="306.5">…ialOrd&gt;::lt&gt;</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.7%, +0.3%] · p 3.58e-1 · q 4.25e-1 · Cliff&apos;s d −0.17 · LOO stable</title><rect x="27.58" y="294.0" width="104.27" height="17"/><text x="30.58" y="306.5">…ialOrd&gt;::lt&gt;</text></g>
 <g class="f n0"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › core::slice::sort::unstable::quicksort::quicksort::&lt;u64, &lt;u64 as core::cmp::PartialOrd&gt;::lt&gt; › core::slice::sort::unstable::quicksort::quicksort::&lt;u64, &lt;u64 as core::cmp::PartialOrd&gt;::lt&gt;
 mean per run: baseline 159.800 · candidate 154.550 (−3.3%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.6%, +0.3%] · p 4.01e-1 · q 4.48e-1</title><rect x="27.58" y="312.0" width="93.36" height="17"/><text x="30.58" y="324.5">…alOrd&gt;::lt&gt;</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.6%, +0.3%] · p 4.01e-1 · q 4.48e-1 · Cliff&apos;s d −0.16 · LOO stable</title><rect x="27.58" y="312.0" width="93.36" height="17"/><text x="30.58" y="324.5">…alOrd&gt;::lt&gt;</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › core::slice::sort::unstable::quicksort::quicksort::&lt;u64, &lt;u64 as core::cmp::PartialOrd&gt;::lt&gt; › core::slice::sort::unstable::quicksort::quicksort::&lt;u64, &lt;u64 as core::cmp::PartialOrd&gt;::lt&gt; › [unknown]
 mean per run: baseline 8.850 · candidate 8.500 (−4.0%)
 not tested (below --min-weight)</title><rect x="27.58" y="330.0" width="5.15" height="17"/></g>
@@ -71,7 +71,7 @@ mean per run: baseline 2.800 · candidate 3.300 (+17.9%)
 not tested (below --min-weight)</title><rect x="32.73" y="348.0" width="1.81" height="17"/></g>
 <g class="f ra reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::hash_tokens
 mean per run: baseline 989.350 · candidate 1,106 (+11.8%)
-regression · HL shift +5.7% of total, 95% CI [+4.9%, +6.9%] · p 8.73e-7 · q 2.30e-6</title><rect x="131.85" y="294.0" width="622.22" height="17"/><text x="134.85" y="306.5">+5.7% fds_workload::hash_tokens</text></g>
+regression · HL shift +5.7% of total, 95% CI [+4.9%, +6.9%] · p 8.73e-7 · q 2.30e-6 · Cliff&apos;s d +0.83 · LOO stable</title><rect x="131.85" y="294.0" width="622.22" height="17"/><text x="134.85" y="306.5">+5.7% fds_workload::hash_tokens</text></g>
 <g class="f n0"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::hash_tokens › [unknown]
 mean per run: baseline 4.150 · candidate 4.200 (+1.2%)
 not tested (below --min-weight)</title><rect x="131.85" y="312.0" width="2.48" height="17"/></g>
@@ -86,19 +86,19 @@ mean per run: baseline 2.400 · candidate 2.250 (−6.2%)
 not tested (below --min-weight)</title><rect x="131.85" y="366.0" width="1.38" height="17"/></g>
 <g class="f r2 reg"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::hash_tokens › fds_workload::mix
 mean per run: baseline 921.500 · candidate 1,035 (+12.3%)
-regression (origin) · HL shift +5.5% of total, 95% CI [+4.8%, +6.1%] · p 4.15e-8 · q 7.88e-7</title><rect x="134.33" y="312.0" width="581.09" height="17"/><text x="137.33" y="324.5">+5.5% fds_workload::mix</text></g>
+regression (origin) · HL shift +5.5% of total, 95% CI [+4.8%, +6.1%] · p 4.15e-8 · q 7.88e-7 · Cliff&apos;s d +0.90 · LOO stable</title><rect x="134.33" y="312.0" width="581.09" height="17"/><text x="137.33" y="324.5">+5.5% fds_workload::mix</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::delta_encode
 mean per run: baseline 116.950 · candidate 124.050 (+6.1%)
-unchanged · HL shift +0.5% of total, 95% CI [+0.1%, +0.9%] · p 2.03e-2 · q 2.75e-2</title><rect x="754.07" y="294.0" width="71.57" height="17"/><text x="757.07" y="306.5">…a_encode</text></g>
+unchanged · HL shift +0.5% of total, 95% CI [+0.1%, +0.9%] · p 2.03e-2 · q 2.75e-2 · Cliff&apos;s d +0.43 · LOO stable</title><rect x="754.07" y="294.0" width="71.57" height="17"/><text x="757.07" y="306.5">…a_encode</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::checksum
 mean per run: baseline 65.550 · candidate 67.950 (+3.7%)
-unchanged · HL shift +0.2% of total, 95% CI [−0.2%, +0.4%] · p 3.23e-1 · q 4.09e-1</title><rect x="825.64" y="294.0" width="39.65" height="17"/><text x="828.64" y="306.5">…sum</text></g>
+unchanged · HL shift +0.2% of total, 95% CI [−0.2%, +0.4%] · p 3.23e-1 · q 4.09e-1 · Cliff&apos;s d +0.19 · LOO stable</title><rect x="825.64" y="294.0" width="39.65" height="17"/><text x="828.64" y="306.5">…sum</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::generate
 mean per run: baseline 226.850 · candidate 227 (+0.1%)
-unchanged · HL shift +0.2% of total, 95% CI [−0.4%, +0.6%] · p 5.07e-1 · q 5.35e-1</title><rect x="865.28" y="294.0" width="134.78" height="17"/><text x="868.28" y="306.5">…rkload::generate</text></g>
+unchanged · HL shift +0.2% of total, 95% CI [−0.4%, +0.6%] · p 5.07e-1 · q 5.35e-1 · Cliff&apos;s d +0.12 · LOO stable</title><rect x="865.28" y="294.0" width="134.78" height="17"/><text x="868.28" y="306.5">…rkload::generate</text></g>
 <g class="f n1"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::tokenize
 mean per run: baseline 297.600 · candidate 293.050 (−1.5%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.9%, +0.5%] · p 5.42e-1 · q 5.42e-1</title><rect x="1000.07" y="294.0" width="175.41" height="17"/><text x="1003.07" y="306.5">fds_workload::tokenize</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.9%, +0.5%] · p 5.42e-1 · q 5.42e-1 · Cliff&apos;s d −0.11 · LOO stable</title><rect x="1000.07" y="294.0" width="175.41" height="17"/><text x="1003.07" y="306.5">fds_workload::tokenize</text></g>
 <g class="f n0"><title>workload › _start › __libc_start_main › [unknown] › main › std::rt::lang_start_internal › std::rt::lang_start::&lt;()&gt;::{closure#0} › std::sys::backtrace::__rust_begin_short_backtrace::&lt;fn(), ()&gt; › fds_workload::main › fds_workload::round › fds_workload::tokenize › [unknown]
 mean per run: baseline 4.250 · candidate 3.900 (−8.2%)
 not tested (below --min-weight)</title><rect x="1000.07" y="312.0" width="2.42" height="17"/></g>

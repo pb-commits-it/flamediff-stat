@@ -14,40 +14,40 @@ svg{--paper:#0A1834;--ink:#E9E6DD;--ink3:#9FA8BC;--rule:#3A4766;--rl:#FF9680;--b
 <g aria-hidden="true">
 <g class="f n0"><title>all
 mean per run: baseline 339.300 · candidate 333.300 (−1.8%)
-unchanged · HL shift −2.4% of total, 95% CI [−8.0%, +4.1%] · p 4.47e-1 · q 8.68e-1</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">all</text></g>
+unchanged · HL shift −2.4% of total, 95% CI [−8.0%, +4.1%] · p 4.47e-1 · q 8.68e-1 · Cliff&apos;s d −0.21 · LOO stable</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">all</text></g>
 <g class="f n1"><title>[unknown]
 mean per run: baseline 0.700 · candidate 0.300 (−57.1%)
 not tested (below --min-weight)</title><rect x="24.00" y="114.0" width="1.71" height="17"/></g>
 <g class="f n1"><title>&lt;module&gt; (workload.py)
 mean per run: baseline 338.300 · candidate 333 (−1.6%)
-unchanged · HL shift −2.1% of total, 95% CI [−7.2%, +3.8%] · p 5.41e-1 · q 8.68e-1</title><rect x="25.71" y="114.0" width="1149.77" height="17"/><text x="28.71" y="126.5">&lt;module&gt; (workload.py)</text></g>
+unchanged · HL shift −2.1% of total, 95% CI [−7.2%, +3.8%] · p 5.41e-1 · q 8.68e-1 · Cliff&apos;s d −0.17 · LOO stable</title><rect x="25.71" y="114.0" width="1149.77" height="17"/><text x="28.71" y="126.5">&lt;module&gt; (workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py)
 mean per run: baseline 338.200 · candidate 333 (−1.5%)
-unchanged · HL shift −2.1% of total, 95% CI [−7.4%, +3.8%] · p 5.66e-1 · q 8.68e-1</title><rect x="25.71" y="132.0" width="1149.60" height="17"/><text x="28.71" y="144.5">main (workload.py)</text></g>
+unchanged · HL shift −2.1% of total, 95% CI [−7.4%, +3.8%] · p 5.66e-1 · q 8.68e-1 · Cliff&apos;s d −0.16 · LOO stable</title><rect x="25.71" y="132.0" width="1149.60" height="17"/><text x="28.71" y="144.5">main (workload.py)</text></g>
 <g class="f n1"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py)
 mean per run: baseline 337.900 · candidate 332.800 (−1.5%)
-unchanged · HL shift −2.1% of total, 95% CI [−7.5%, +4.4%] · p 5.41e-1 · q 8.68e-1</title><rect x="25.71" y="150.0" width="1148.75" height="17"/><text x="28.71" y="162.5">one_round (workload.py)</text></g>
+unchanged · HL shift −2.1% of total, 95% CI [−7.5%, +4.4%] · p 5.41e-1 · q 8.68e-1 · Cliff&apos;s d −0.17 · LOO stable</title><rect x="25.71" y="150.0" width="1148.75" height="17"/><text x="28.71" y="162.5">one_round (workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › generate (workload.py)
 mean per run: baseline 79.500 · candidate 78.300 (−1.5%)
-unchanged · HL shift −0.4% of total, 95% CI [−4.1%, +2.4%] · p 7.53e-1 · q 8.68e-1</title><rect x="25.71" y="168.0" width="270.27" height="17"/><text x="28.71" y="180.5">generate (workload.py)</text></g>
+unchanged · HL shift −0.4% of total, 95% CI [−4.1%, +2.4%] · p 7.53e-1 · q 8.68e-1 · Cliff&apos;s d −0.09 · LOO stable</title><rect x="25.71" y="168.0" width="270.27" height="17"/><text x="28.71" y="180.5">generate (workload.py)</text></g>
 <g class="f n1"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › generate (workload.py) › &lt;genexpr&gt; (workload.py)
 mean per run: baseline 76.800 · candidate 74.700 (−2.7%)
-unchanged · HL shift −0.6% of total, 95% CI [−3.7%, +1.8%] · p 6.97e-1 · q 8.68e-1</title><rect x="25.71" y="186.0" width="259.48" height="17"/><text x="28.71" y="198.5">&lt;genexpr&gt; (workload.py)</text></g>
+unchanged · HL shift −0.6% of total, 95% CI [−3.7%, +1.8%] · p 6.97e-1 · q 8.68e-1 · Cliff&apos;s d −0.11 · LOO stable</title><rect x="25.71" y="186.0" width="259.48" height="17"/><text x="28.71" y="198.5">&lt;genexpr&gt; (workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › generate (workload.py) › &lt;genexpr&gt; (workload.py) › next (workload.py)
 mean per run: baseline 56.800 · candidate 55.500 (−2.3%)
-unchanged · HL shift −0.6% of total, 95% CI [−2.7%, +2.1%] · p 8.10e-1 · q 8.68e-1</title><rect x="25.71" y="204.0" width="192.34" height="17"/><text x="28.71" y="216.5">next (workload.py)</text></g>
+unchanged · HL shift −0.6% of total, 95% CI [−2.7%, +2.1%] · p 8.10e-1 · q 8.68e-1 · Cliff&apos;s d −0.07 · LOO stable</title><rect x="25.71" y="204.0" width="192.34" height="17"/><text x="28.71" y="216.5">next (workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › hash_tokens (workload.py)
 mean per run: baseline 203.700 · candidate 204 (+0.1%)
-unchanged · HL shift −0.4% of total, 95% CI [−4.4%, +4.0%] · p 8.68e-1 · q 8.68e-1</title><rect x="295.99" y="168.0" width="698.29" height="17"/><text x="298.99" y="180.5">hash_tokens (workload.py)</text></g>
+unchanged · HL shift −0.4% of total, 95% CI [−4.4%, +4.0%] · p 8.68e-1 · q 8.68e-1 · Cliff&apos;s d −0.05 · LOO stable</title><rect x="295.99" y="168.0" width="698.29" height="17"/><text x="298.99" y="180.5">hash_tokens (workload.py)</text></g>
 <g class="f n1"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › hash_tokens (workload.py) › mix (workload.py)
 mean per run: baseline 185.900 · candidate 182.800 (−1.7%)
-unchanged · HL shift −1.0% of total, 95% CI [−5.5%, +3.8%] · p 6.70e-1 · q 8.68e-1</title><rect x="295.99" y="186.0" width="631.49" height="17"/><text x="298.99" y="198.5">mix (workload.py)</text></g>
+unchanged · HL shift −1.0% of total, 95% CI [−5.5%, +3.8%] · p 6.70e-1 · q 8.68e-1 · Cliff&apos;s d −0.12 · LOO stable</title><rect x="295.99" y="186.0" width="631.49" height="17"/><text x="298.99" y="198.5">mix (workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › checksum (workload.py)
 mean per run: baseline 30.400 · candidate 29.800 (−2.0%)
-unchanged · HL shift −0.6% of total, 95% CI [−1.8%, +1.8%] · p 7.54e-1 · q 8.68e-1</title><rect x="994.28" y="168.0" width="103.11" height="17"/><text x="997.28" y="180.5">…workload.py)</text></g>
+unchanged · HL shift −0.6% of total, 95% CI [−1.8%, +1.8%] · p 7.54e-1 · q 8.68e-1 · Cliff&apos;s d −0.09 · LOO stable</title><rect x="994.28" y="168.0" width="103.11" height="17"/><text x="997.28" y="180.5">…workload.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › delta_encode (workload.py)
 mean per run: baseline 19.100 · candidate 16.700 (−12.6%)
-unchanged · HL shift −0.3% of total, 95% CI [−1.9%, +0.6%] · p 4.43e-1 · q 8.68e-1</title><rect x="1097.38" y="168.0" width="61.32" height="17"/><text x="1100.38" y="180.5">…ad.py)</text></g>
+unchanged · HL shift −0.3% of total, 95% CI [−1.9%, +0.6%] · p 4.43e-1 · q 8.68e-1 · Cliff&apos;s d −0.21 · LOO stable</title><rect x="1097.38" y="168.0" width="61.32" height="17"/><text x="1100.38" y="180.5">…ad.py)</text></g>
 <g class="f n0"><title>&lt;module&gt; (workload.py) › main (workload.py) › one_round (workload.py) › tokenize (workload.py)
 mean per run: baseline 1.200 · candidate 0.500 (−58.3%)
 not tested (below --min-weight)</title><rect x="1158.70" y="168.0" width="2.91" height="17"/></g>

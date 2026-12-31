@@ -14,22 +14,22 @@ svg{--paper:#0A1834;--ink:#E9E6DD;--ink3:#9FA8BC;--rule:#3A4766;--rl:#FF9680;--b
 <g aria-hidden="true">
 <g class="f n0"><title>all
 mean per run: baseline 4,307,644,945 · candidate 4,396,679,131 (+2.1%)
-unchanged · HL shift +2.1% of total, 95% CI [−1.1%, +5.0%] · p 2.04e-1 · q 8.43e-1</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">all</text></g>
+unchanged · HL shift +2.1% of total, 95% CI [−1.1%, +5.0%] · p 2.04e-1 · q 8.43e-1 · Cliff&apos;s d +0.24 · LOO stable</title><rect x="24.00" y="96.0" width="1152.00" height="17"/><text x="27.00" y="108.5">all</text></g>
 <g class="f n1"><title>runtime.main
 mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
-unchanged · HL shift +2.2% of total, 95% CI [−0.9%, +4.9%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="114.0" width="1086.24" height="17"/><text x="27.00" y="126.5">runtime.main</text></g>
+unchanged · HL shift +2.2% of total, 95% CI [−0.9%, +4.9%] · p 1.47e-1 · q 7.77e-1 · Cliff&apos;s d +0.27 · LOO stable</title><rect x="24.00" y="114.0" width="1086.24" height="17"/><text x="27.00" y="126.5">runtime.main</text></g>
 <g class="f n0"><title>runtime.main › main.main
 mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
-unchanged · HL shift +2.2% of total, 95% CI [−1.0%, +5.0%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="132.0" width="1086.24" height="17"/><text x="27.00" y="144.5">main.main</text></g>
+unchanged · HL shift +2.2% of total, 95% CI [−1.0%, +5.0%] · p 1.47e-1 · q 7.77e-1 · Cliff&apos;s d +0.27 · LOO stable</title><rect x="24.00" y="132.0" width="1086.24" height="17"/><text x="27.00" y="144.5">main.main</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round
 mean per run: baseline 4,054,928,702 · candidate 4,152,514,194 (+2.4%)
-unchanged · HL shift +2.2% of total, 95% CI [−0.8%, +5.0%] · p 1.47e-1 · q 7.77e-1</title><rect x="24.00" y="150.0" width="1086.24" height="17"/><text x="27.00" y="162.5">main.round</text></g>
+unchanged · HL shift +2.2% of total, 95% CI [−0.8%, +5.0%] · p 1.47e-1 · q 7.77e-1 · Cliff&apos;s d +0.27 · LOO stable</title><rect x="24.00" y="150.0" width="1086.24" height="17"/><text x="27.00" y="162.5">main.round</text></g>
 <g class="f ra reg"><title>runtime.main › main.main › main.round › main.hashTokens
 mean per run: baseline 986,820,712 · candidate 1,105,633,564 (+12.0%)
-regression · HL shift +2.8% of total, 95% CI [+1.5%, +3.8%] · p 1.18e-5 · q 3.41e-4</title><rect x="24.00" y="168.0" width="276.93" height="17"/><text x="27.00" y="180.5">+2.8% main.hashTokens</text></g>
+regression · HL shift +2.8% of total, 95% CI [+1.5%, +3.8%] · p 1.18e-5 · q 3.41e-4 · Cliff&apos;s d +0.76 · LOO stable</title><rect x="24.00" y="168.0" width="276.93" height="17"/><text x="27.00" y="180.5">+2.8% main.hashTokens</text></g>
 <g class="f r2 reg"><title>runtime.main › main.main › main.round › main.hashTokens › main.mix
 mean per run: baseline 918,712,075 · candidate 1,031,991,729 (+12.3%)
-regression (origin) · HL shift +2.6% of total, 95% CI [+1.8%, +3.5%] · p 2.25e-6 · q 1.30e-4</title><rect x="24.00" y="186.0" width="258.17" height="17"/><text x="27.00" y="198.5">+2.6% main.mix</text></g>
+regression (origin) · HL shift +2.6% of total, 95% CI [+1.8%, +3.5%] · p 2.25e-6 · q 1.30e-4 · Cliff&apos;s d +0.80 · LOO stable</title><rect x="24.00" y="186.0" width="258.17" height="17"/><text x="27.00" y="198.5">+2.6% main.mix</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.hashTokens › main.mix › runtime.asyncPreempt
 mean per run: baseline 6,841,045 · candidate 6,237,423 (−8.8%)
 not tested (below --min-weight)</title><rect x="24.00" y="204.0" width="1.73" height="17"/></g>
@@ -44,88 +44,88 @@ mean per run: baseline 6,136,820 · candidate 5,231,387 (−14.8%)
 not tested (below --min-weight)</title><rect x="282.17" y="222.0" width="1.50" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues
 mean per run: baseline 1,935,713,868 · candidate 1,932,595,156 (−0.2%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.4%, +0.9%] · p 7.33e-1 · q 9.80e-1</title><rect x="300.93" y="168.0" width="511.96" height="17"/><text x="303.93" y="180.5">main.sortValues</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.4%, +0.9%] · p 7.33e-1 · q 9.80e-1 · Cliff&apos;s d −0.06 · LOO stable</title><rect x="300.93" y="168.0" width="511.96" height="17"/><text x="303.93" y="180.5">main.sortValues</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice
 mean per run: baseline 1,933,903,003 · candidate 1,931,589,120 (−0.1%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.2%, +0.8%] · p 7.43e-1 · q 9.80e-1</title><rect x="300.93" y="186.0" width="511.59" height="17"/><text x="303.93" y="198.5">sort.Slice</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.2%, +0.8%] · p 7.43e-1 · q 9.80e-1 · Cliff&apos;s d −0.06 · LOO stable</title><rect x="300.93" y="186.0" width="511.59" height="17"/><text x="303.93" y="198.5">sort.Slice</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func
 mean per run: baseline 1,932,997,570 · candidate 1,930,784,291 (−0.1%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.8%] · p 7.43e-1 · q 9.80e-1</title><rect x="300.93" y="204.0" width="511.36" height="17"/><text x="303.93" y="216.5">sort.pdqsort_func</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.8%] · p 7.43e-1 · q 9.80e-1 · Cliff&apos;s d −0.06 · LOO stable</title><rect x="300.93" y="204.0" width="511.36" height="17"/><text x="303.93" y="216.5">sort.pdqsort_func</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 382,394,284 · candidate 382,696,094 (+0.1%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.63e-1 · q 9.95e-1</title><rect x="300.93" y="222.0" width="101.26" height="17"/><text x="303.93" y="234.5">…rtition_func</text></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.63e-1 · q 9.95e-1 · Cliff&apos;s d +0.01 · LOO stable</title><rect x="300.93" y="222.0" width="101.26" height="17"/><text x="303.93" y="234.5">…rtition_func</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 116,599,572 · candidate 120,724,320 (+3.5%)
-unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 4.09e-1 · q 9.78e-1</title><rect x="300.93" y="240.0" width="31.41" height="17"/><text x="303.93" y="252.5">…c1</text></g>
+unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 4.09e-1 · q 9.78e-1 · Cliff&apos;s d +0.16 · LOO stable</title><rect x="300.93" y="240.0" width="31.41" height="17"/><text x="303.93" y="252.5">…c1</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 23,843,053 · candidate 22,233,396 (−6.8%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.0%] · p 3.83e-1 · q 9.78e-1</title><rect x="332.34" y="240.0" width="6.10" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.0%] · p 3.83e-1 · q 9.78e-1 · Cliff&apos;s d −0.16 · LOO stable</title><rect x="332.34" y="240.0" width="6.10" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 1,546,880,954 · candidate 1,544,667,674 (−0.1%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.8%] · p 7.63e-1 · q 9.80e-1</title><rect x="402.19" y="222.0" width="409.16" height="17"/><text x="405.19" y="234.5">sort.pdqsort_func</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.3%, +0.8%] · p 7.63e-1 · q 9.80e-1 · Cliff&apos;s d −0.06 · LOO stable</title><rect x="402.19" y="222.0" width="409.16" height="17"/><text x="405.19" y="234.5">sort.pdqsort_func</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 378,772,554 · candidate 379,778,590 (+0.3%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.84e-1 · q 9.95e-1</title><rect x="402.19" y="240.0" width="100.39" height="17"/><text x="405.19" y="252.5">…rtition_func</text></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.4%, +0.4%] · p 9.84e-1 · q 9.95e-1 · Cliff&apos;s d +0.00 · LOO stable</title><rect x="402.19" y="240.0" width="100.39" height="17"/><text x="405.19" y="252.5">…rtition_func</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 116,498,969 · candidate 109,959,735 (−5.6%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.1%] · p 1.80e-1 · q 8.01e-1</title><rect x="402.19" y="258.0" width="29.97" height="17"/><text x="405.19" y="270.5">…c1</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.1%] · p 1.80e-1 · q 8.01e-1 · Cliff&apos;s d −0.25 · LOO stable</title><rect x="402.19" y="258.0" width="29.97" height="17"/><text x="405.19" y="270.5">…c1</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 24,346,071 · candidate 20,321,927 (−16.5%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 1.13e-1 · q 7.77e-1</title><rect x="432.16" y="258.0" width="5.91" height="17"/></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 1.13e-1 · q 7.77e-1 · Cliff&apos;s d −0.29 · LOO stable</title><rect x="432.16" y="258.0" width="5.91" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 1,140,341,806 · candidate 1,138,832,752 (−0.1%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.8%] · p 6.44e-1 · q 9.78e-1</title><rect x="502.58" y="240.0" width="301.64" height="17"/><text x="505.58" y="252.5">sort.pdqsort_func</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.8%] · p 6.44e-1 · q 9.78e-1 · Cliff&apos;s d −0.09 · LOO stable</title><rect x="502.58" y="240.0" width="301.64" height="17"/><text x="505.58" y="252.5">sort.pdqsort_func</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 334,205,159 · candidate 332,796,709 (−0.4%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.4%] · p 5.97e-1 · q 9.78e-1</title><rect x="502.58" y="258.0" width="88.28" height="17"/><text x="505.58" y="270.5">…ition_func</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.4%] · p 5.97e-1 · q 9.78e-1 · Cliff&apos;s d −0.10 · LOO stable</title><rect x="502.58" y="258.0" width="88.28" height="17"/><text x="505.58" y="270.5">…ition_func</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 97,887,303 · candidate 101,408,429 (+3.6%)
-unchanged · HL shift +0.1% of total, 95% CI [−0.2%, +0.3%] · p 5.96e-1 · q 9.78e-1</title><rect x="502.58" y="276.0" width="26.38" height="17"/></g>
+unchanged · HL shift +0.1% of total, 95% CI [−0.2%, +0.3%] · p 5.96e-1 · q 9.78e-1 · Cliff&apos;s d +0.10 · LOO stable</title><rect x="502.58" y="276.0" width="26.38" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 20,925,549 · candidate 20,120,720 (−3.8%)
 not tested (below --min-weight)</title><rect x="528.96" y="276.0" width="5.43" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 736,116,541 · candidate 733,702,055 (−0.3%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.8%, +0.7%] · p 8.57e-1 · q 9.95e-1</title><rect x="590.86" y="258.0" width="194.53" height="17"/><text x="593.86" y="270.5">sort.pdqsort_func</text></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.8%, +0.7%] · p 8.57e-1 · q 9.95e-1 · Cliff&apos;s d −0.04 · LOO stable</title><rect x="590.86" y="258.0" width="194.53" height="17"/><text x="593.86" y="270.5">sort.pdqsort_func</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 233,098,541 · candidate 233,802,766 (+0.3%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.3%] · p 4.82e-1 · q 9.78e-1</title><rect x="590.86" y="276.0" width="61.79" height="17"/><text x="593.86" y="288.5">…n_func</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.3%] · p 4.82e-1 · q 9.78e-1 · Cliff&apos;s d −0.13 · LOO stable</title><rect x="590.86" y="276.0" width="61.79" height="17"/><text x="593.86" y="288.5">…n_func</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 70,422,520 · candidate 61,670,007 (−12.4%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.4%, −0.1%] · p 1.26e-2 · q 2.44e-1</title><rect x="590.86" y="294.0" width="17.48" height="17"/></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, −0.1%] · p 1.26e-2 · q 2.44e-1 · Cliff&apos;s d −0.45 · LOO stable</title><rect x="590.86" y="294.0" width="17.48" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 15,191,144 · candidate 16,398,387 (+7.9%)
 not tested (below --min-weight)</title><rect x="608.34" y="294.0" width="4.18" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 384,205,148 · candidate 380,784,626 (−0.9%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.7%, +0.6%] · p 5.78e-1 · q 9.78e-1</title><rect x="652.65" y="276.0" width="101.24" height="17"/><text x="655.65" y="288.5">…pdqsort_func</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.7%, +0.6%] · p 5.78e-1 · q 9.78e-1 · Cliff&apos;s d −0.10 · LOO stable</title><rect x="652.65" y="276.0" width="101.24" height="17"/><text x="655.65" y="288.5">…pdqsort_func</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 112,273,618 · candidate 120,824,924 (+7.6%)
-unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.4%] · p 1.18e-1 · q 7.77e-1</title><rect x="652.65" y="294.0" width="30.85" height="17"/><text x="655.65" y="306.5">…nc</text></g>
+unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.4%] · p 1.18e-1 · q 7.77e-1 · Cliff&apos;s d +0.29 · LOO stable</title><rect x="652.65" y="294.0" width="30.85" height="17"/><text x="655.65" y="306.5">…nc</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 34,808,846 · candidate 36,418,503 (+4.6%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.2%] · p 5.68e-1 · q 9.78e-1</title><rect x="652.65" y="312.0" width="9.43" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.2%] · p 5.68e-1 · q 9.78e-1 · Cliff&apos;s d +0.11 · LOO stable</title><rect x="652.65" y="312.0" width="9.43" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 6,941,648 · candidate 8,249,495 (+18.8%)
 not tested (below --min-weight)</title><rect x="662.08" y="312.0" width="2.01" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 144,265,562 · candidate 136,418,482 (−5.4%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.0%] · p 7.71e-2 · q 7.77e-1</title><rect x="683.50" y="294.0" width="37.15" height="17"/><text x="686.50" y="306.5">…unc</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.4%, +0.0%] · p 7.71e-2 · q 7.77e-1 · Cliff&apos;s d −0.33 · LOO stable</title><rect x="683.50" y="294.0" width="37.15" height="17"/><text x="686.50" y="306.5">…unc</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 35,211,260 · candidate 34,406,431 (−2.3%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 8.35e-1 · q 9.95e-1</title><rect x="683.50" y="312.0" width="9.21" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 8.35e-1 · q 9.95e-1 · Cliff&apos;s d +0.04 · LOO stable</title><rect x="683.50" y="312.0" width="9.21" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func › main.sortValues.func1
 mean per run: baseline 8,350,099 · candidate 8,450,702 (+1.2%)
 not tested (below --min-weight)</title><rect x="683.50" y="330.0" width="2.22" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func
 mean per run: baseline 31,488,927 · candidate 32,997,981 (+4.8%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 4.71e-1 · q 9.78e-1</title><rect x="692.72" y="312.0" width="8.53" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 4.71e-1 · q 9.78e-1 · Cliff&apos;s d +0.14 · LOO stable</title><rect x="692.72" y="312.0" width="8.53" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.partition_func
 mean per run: baseline 5,030,180 · candidate 4,929,576 (−2.0%)
 not tested (below --min-weight)</title><rect x="692.72" y="330.0" width="1.32" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
 mean per run: baseline 21,529,170 · candidate 22,333,999 (+3.7%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 6.32e-1 · q 9.78e-1</title><rect x="694.03" y="330.0" width="5.81" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 6.32e-1 · q 9.78e-1 · Cliff&apos;s d +0.09 · LOO stable</title><rect x="694.03" y="330.0" width="5.81" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
 mean per run: baseline 4,728,369 · candidate 6,338,027 (+34.0%)
 not tested (below --min-weight)</title><rect x="694.03" y="348.0" width="1.46" height="17"/></g>
@@ -134,7 +134,7 @@ mean per run: baseline 5,533,198 · candidate 4,828,973 (−12.7%)
 not tested (below --min-weight)</title><rect x="701.25" y="312.0" width="1.37" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
 mean per run: baseline 66,700,187 · candidate 59,054,313 (−11.5%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.3%, −0.0%] · p 1.74e-2 · q 2.53e-1</title><rect x="702.62" y="312.0" width="16.64" height="17"/></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.3%, −0.0%] · p 1.74e-2 · q 2.53e-1 · Cliff&apos;s d −0.44 · LOO stable</title><rect x="702.62" y="312.0" width="16.64" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
 mean per run: baseline 18,008,044 · candidate 16,197,180 (−10.1%)
 not tested (below --min-weight)</title><rect x="702.62" y="330.0" width="4.53" height="17"/></g>
@@ -152,10 +152,10 @@ mean per run: baseline 5,331,991 · candidate 7,344,063 (+37.7%)
 not tested (below --min-weight)</title><rect x="720.65" y="330.0" width="1.68" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
 mean per run: baseline 95,171,006 · candidate 90,945,654 (−4.4%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.3%, +0.1%] · p 2.28e-1 · q 8.60e-1</title><rect x="725.14" y="294.0" width="24.63" height="17"/></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.3%, +0.1%] · p 2.28e-1 · q 8.60e-1 · Cliff&apos;s d −0.22 · LOO stable</title><rect x="725.14" y="294.0" width="24.63" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
 mean per run: baseline 24,446,675 · candidate 25,251,504 (+3.3%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 7.92e-1 · q 9.80e-1</title><rect x="725.14" y="312.0" width="6.58" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 7.92e-1 · q 9.80e-1 · Cliff&apos;s d +0.05 · LOO stable</title><rect x="725.14" y="312.0" width="6.58" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › internal/reflectlite.Swapper.func5
 mean per run: baseline 14,285,711 · candidate 13,581,486 (−4.9%)
 not tested (below --min-weight)</title><rect x="731.72" y="312.0" width="3.69" height="17"/></g>
@@ -164,7 +164,7 @@ mean per run: baseline 3,923,540 · candidate 4,828,973 (+23.1%)
 not tested (below --min-weight)</title><rect x="749.77" y="294.0" width="1.16" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
 mean per run: baseline 26,861,161 · candidate 27,364,179 (+1.9%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.41e-1 · q 9.95e-1</title><rect x="753.90" y="276.0" width="7.18" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.41e-1 · q 9.95e-1 · Cliff&apos;s d +0.01 · LOO stable</title><rect x="753.90" y="276.0" width="7.18" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func
 mean per run: baseline 12,575,450 · candidate 13,380,279 (+6.4%)
 not tested (below --min-weight)</title><rect x="753.90" y="294.0" width="3.44" height="17"/></g>
@@ -185,7 +185,7 @@ mean per run: baseline 6,237,423 · candidate 6,036,216 (−3.2%)
 not tested (below --min-weight)</title><rect x="757.33" y="330.0" width="1.62" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
 mean per run: baseline 66,599,583 · candidate 66,498,980 (−0.2%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 7.94e-1 · q 9.80e-1</title><rect x="761.07" y="276.0" width="17.62" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 7.94e-1 · q 9.80e-1 · Cliff&apos;s d −0.05 · LOO stable</title><rect x="761.07" y="276.0" width="17.62" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
 mean per run: baseline 16,700,198 · candidate 20,824,945 (+24.7%)
 not tested (below --min-weight)</title><rect x="761.07" y="294.0" width="4.97" height="17"/></g>
@@ -197,7 +197,7 @@ mean per run: baseline 11,167,000 · candidate 11,569,414 (+3.6%)
 not tested (below --min-weight)</title><rect x="778.69" y="276.0" width="3.01" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func
 mean per run: baseline 20,824,945 · candidate 23,641,846 (+13.5%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 2.70e-1 · q 9.21e-1</title><rect x="785.39" y="258.0" width="5.89" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.0%, +0.1%] · p 2.70e-1 · q 9.21e-1 · Cliff&apos;s d +0.21 · LOO stable</title><rect x="785.39" y="258.0" width="5.89" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.choosePivot_func › sort.median_func
 mean per run: baseline 8,551,306 · candidate 8,048,288 (−5.9%)
 not tested (below --min-weight)</title><rect x="785.39" y="276.0" width="2.20" height="17"/></g>
@@ -215,7 +215,7 @@ mean per run: baseline 5,432,594 · candidate 7,645,874 (+40.7%)
 not tested (below --min-weight)</title><rect x="787.58" y="312.0" width="1.73" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func
 mean per run: baseline 27,967,801 · candidate 26,358,143 (−5.8%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.1%] · p 6.73e-1 · q 9.78e-1</title><rect x="791.27" y="258.0" width="7.19" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.1%] · p 6.73e-1 · q 9.78e-1 · Cliff&apos;s d −0.08 · LOO stable</title><rect x="791.27" y="258.0" width="7.19" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.sortValues › sort.Slice › sort.pdqsort_func › sort.pdqsort_func › sort.pdqsort_func › sort.insertionSort_func › main.sortValues.func1
 mean per run: baseline 8,048,288 · candidate 6,438,630 (−20.0%)
 not tested (below --min-weight)</title><rect x="791.27" y="276.0" width="1.92" height="17"/></g>
@@ -245,10 +245,10 @@ mean per run: baseline 6,639,838 · candidate 5,533,198 (−16.7%)
 not tested (below --min-weight)</title><rect x="808.98" y="240.0" width="1.61" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.generate
 mean per run: baseline 232,092,505 · candidate 241,549,244 (+4.1%)
-unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.5%] · p 9.43e-2 · q 7.77e-1</title><rect x="812.90" y="168.0" width="62.69" height="17"/><text x="815.90" y="180.5">…nerate</text></g>
+unchanged · HL shift +0.2% of total, 95% CI [−0.0%, +0.5%] · p 9.43e-2 · q 7.77e-1 · Cliff&apos;s d +0.31 · LOO stable</title><rect x="812.90" y="168.0" width="62.69" height="17"/><text x="815.90" y="180.5">…nerate</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.generate › main.(*rng).next
 mean per run: baseline 38,933,593 · candidate 43,963,773 (+12.9%)
-unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 3.64e-1 · q 9.78e-1</title><rect x="812.90" y="186.0" width="10.97" height="17"/></g>
+unchanged · HL shift +0.1% of total, 95% CI [−0.1%, +0.3%] · p 3.64e-1 · q 9.78e-1 · Cliff&apos;s d +0.17 · LOO stable</title><rect x="812.90" y="186.0" width="10.97" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.generate › runtime.makeslice
 mean per run: baseline 5,331,991 · candidate 6,237,423 (+17.0%)
 not tested (below --min-weight)</title><rect x="823.87" y="186.0" width="1.53" height="17"/></g>
@@ -260,19 +260,19 @@ mean per run: baseline 5,130,784 · candidate 6,036,216 (+17.6%)
 not tested (below --min-weight)</title><rect x="823.87" y="222.0" width="1.48" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize
 mean per run: baseline 673,239,291 · candidate 659,657,805 (−2.0%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1</title><rect x="875.58" y="168.0" width="176.41" height="17"/><text x="878.58" y="180.5">main.tokenize</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1 · Cliff&apos;s d −0.08 · LOO stable</title><rect x="875.58" y="168.0" width="176.41" height="17"/><text x="878.58" y="180.5">main.tokenize</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc
 mean per run: baseline 673,239,291 · candidate 659,657,805 (−2.0%)
-unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1</title><rect x="875.58" y="186.0" width="176.41" height="17"/><text x="878.58" y="198.5">bytes.FieldsFunc</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−1.0%, +0.6%] · p 6.54e-1 · q 9.78e-1 · Cliff&apos;s d −0.08 · LOO stable</title><rect x="875.58" y="186.0" width="176.41" height="17"/><text x="878.58" y="198.5">bytes.FieldsFunc</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › main.tokenize.func1
 mean per run: baseline 189,738,390 · candidate 184,607,606 (−2.7%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.2%] · p 5.24e-1 · q 9.78e-1</title><rect x="875.58" y="204.0" width="49.54" height="17"/><text x="878.58" y="216.5">…func1</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.4%, +0.2%] · p 5.24e-1 · q 9.78e-1 · Cliff&apos;s d −0.12 · LOO stable</title><rect x="875.58" y="204.0" width="49.54" height="17"/><text x="878.58" y="216.5">…func1</text></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice
 mean per run: baseline 22,333,999 · candidate 21,730,378 (−2.7%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.1%] · p 5.95e-1 · q 9.78e-1</title><rect x="925.12" y="204.0" width="5.83" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.1%, +0.1%] · p 5.95e-1 · q 9.78e-1 · Cliff&apos;s d −0.10 · LOO stable</title><rect x="925.12" y="204.0" width="5.83" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc
 mean per run: baseline 22,132,792 · candidate 21,730,378 (−1.8%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 6.91e-1 · q 9.78e-1</title><rect x="925.12" y="222.0" width="5.81" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 6.91e-1 · q 9.78e-1 · Cliff&apos;s d −0.07 · LOO stable</title><rect x="925.12" y="222.0" width="5.81" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.makeslice › runtime.mallocgc › runtime.mallocgcLarge
 mean per run: baseline 21,629,774 · candidate 21,629,774 (+0.0%)
 not tested (below --min-weight)</title><rect x="925.12" y="240.0" width="5.73" height="17"/></g>
@@ -284,7 +284,7 @@ mean per run: baseline 18,008,044 · candidate 17,303,819 (−3.9%)
 not tested (below --min-weight)</title><rect x="925.12" y="276.0" width="4.67" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice
 mean per run: baseline 53,722,322 · candidate 53,319,908 (−0.7%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 6.63e-1 · q 9.78e-1</title><rect x="930.96" y="204.0" width="14.17" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.2%] · p 6.63e-1 · q 9.78e-1 · Cliff&apos;s d −0.08 · LOO stable</title><rect x="930.96" y="204.0" width="14.17" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.memclrNoHeapPointers
 mean per run: baseline 7,947,684 · candidate 7,746,477 (−2.5%)
 not tested (below --min-weight)</title><rect x="930.96" y="222.0" width="2.08" height="17"/></g>
@@ -317,7 +317,7 @@ mean per run: baseline 5,130,784 · candidate 5,935,612 (+15.7%)
 not tested (below --min-weight)</title><rect x="934.94" y="276.0" width="1.46" height="17"/></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › runtime.growslice › runtime.memmove
 mean per run: baseline 26,056,332 · candidate 26,056,332 (+0.0%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.63e-1 · q 9.95e-1</title><rect x="937.91" y="222.0" width="6.90" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.63e-1 · q 9.95e-1 · Cliff&apos;s d −0.01 · LOO stable</title><rect x="937.91" y="222.0" width="6.90" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.tokenize › bytes.FieldsFunc › gcWriteBarrier
 mean per run: baseline 14,688,126 · candidate 15,593,558 (+6.2%)
 not tested (below --min-weight)</title><rect x="945.12" y="204.0" width="4.01" height="17"/></g>
@@ -338,10 +338,10 @@ mean per run: baseline 6,941,648 · candidate 6,941,648 (+0.0%)
 not tested (below --min-weight)</title><rect x="945.12" y="294.0" width="1.84" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.checksum
 mean per run: baseline 71,126,745 · candidate 67,203,205 (−5.5%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 2.37e-1 · q 8.60e-1</title><rect x="1051.99" y="168.0" width="18.31" height="17"/></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.0%] · p 2.37e-1 · q 8.60e-1 · Cliff&apos;s d −0.22 · LOO stable</title><rect x="1051.99" y="168.0" width="18.31" height="17"/></g>
 <g class="f n0"><title>runtime.main › main.main › main.round › main.deltaEncode
 mean per run: baseline 155,834,976 · candidate 145,774,616 (−6.5%)
-unchanged · HL shift −0.2% of total, 95% CI [−0.5%, +0.1%] · p 1.63e-1 · q 7.87e-1</title><rect x="1070.29" y="168.0" width="39.92" height="17"/><text x="1073.29" y="180.5">…ode</text></g>
+unchanged · HL shift −0.2% of total, 95% CI [−0.5%, +0.1%] · p 1.63e-1 · q 7.87e-1 · Cliff&apos;s d −0.26 · LOO stable</title><rect x="1070.29" y="168.0" width="39.92" height="17"/><text x="1073.29" y="180.5">…ode</text></g>
 <g class="f n1"><title>runtime.main › main.main › main.round › main.deltaEncode › runtime.growslice
 mean per run: baseline 19,416,495 · candidate 18,108,648 (−6.7%)
 not tested (below --min-weight)</title><rect x="1070.29" y="186.0" width="4.97" height="17"/></g>
@@ -356,7 +356,7 @@ mean per run: baseline 7,847,081 · candidate 7,042,252 (−10.3%)
 not tested (below --min-weight)</title><rect x="1072.66" y="204.0" width="1.97" height="17"/></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker
 mean per run: baseline 190,744,426 · candidate 184,909,417 (−3.1%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.3%] · p 6.53e-1 · q 9.78e-1</title><rect x="1110.24" y="114.0" width="49.72" height="17"/><text x="1113.24" y="126.5">…orker</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.3%] · p 6.53e-1 · q 9.78e-1 · Cliff&apos;s d −0.08 · LOO stable</title><rect x="1110.24" y="114.0" width="49.72" height="17"/><text x="1113.24" y="126.5">…orker</text></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.gcMarkDone
 mean per run: baseline 14,889,333 · candidate 16,599,594 (+11.5%)
 not tested (below --min-weight)</title><rect x="1110.24" y="132.0" width="4.17" height="17"/></g>
@@ -365,22 +365,22 @@ mean per run: baseline 6,740,441 · candidate 7,042,252 (+4.5%)
 not tested (below --min-weight)</title><rect x="1110.24" y="150.0" width="1.82" height="17"/></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack
 mean per run: baseline 174,748,453 · candidate 167,907,408 (−3.9%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.2%] · p 6.35e-1 · q 9.78e-1</title><rect x="1114.41" y="132.0" width="45.35" height="17"/><text x="1117.41" y="144.5">…tack</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.2%] · p 6.35e-1 · q 9.78e-1 · Cliff&apos;s d −0.09 · LOO stable</title><rect x="1114.41" y="132.0" width="45.35" height="17"/><text x="1117.41" y="144.5">…tack</text></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2
 mean per run: baseline 174,647,850 · candidate 167,806,805 (−3.9%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.2%] · p 6.35e-1 · q 9.78e-1</title><rect x="1114.41" y="150.0" width="45.32" height="17"/><text x="1117.41" y="162.5">…unc2</text></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.5%, +0.2%] · p 6.35e-1 · q 9.78e-1 · Cliff&apos;s d −0.09 · LOO stable</title><rect x="1114.41" y="150.0" width="45.32" height="17"/><text x="1117.41" y="162.5">…unc2</text></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated
 mean per run: baseline 163,782,661 · candidate 160,462,742 (−2.0%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1</title><rect x="1114.41" y="168.0" width="42.91" height="17"/><text x="1117.41" y="180.5">…ated</text></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1 · Cliff&apos;s d −0.03 · LOO stable</title><rect x="1114.41" y="168.0" width="42.91" height="17"/><text x="1117.41" y="180.5">…ated</text></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain
 mean per run: baseline 163,782,661 · candidate 160,462,742 (−2.0%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1</title><rect x="1114.41" y="186.0" width="42.91" height="17"/><text x="1117.41" y="198.5">…rain</text></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.4%, +0.3%] · p 8.78e-1 · q 9.95e-1 · Cliff&apos;s d −0.03 · LOO stable</title><rect x="1114.41" y="186.0" width="42.91" height="17"/><text x="1117.41" y="198.5">…rain</text></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject
 mean per run: baseline 102,012,050 · candidate 104,527,140 (+2.5%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.2%, +0.3%] · p 6.83e-1 · q 9.78e-1</title><rect x="1114.41" y="204.0" width="27.34" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.2%, +0.3%] · p 6.83e-1 · q 9.78e-1 · Cliff&apos;s d +0.08 · LOO stable</title><rect x="1114.41" y="204.0" width="27.34" height="17"/></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.typePointers.next
 mean per run: baseline 40,945,665 · candidate 41,649,890 (+1.7%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1</title><rect x="1114.41" y="222.0" width="10.93" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1 · Cliff&apos;s d +0.00 · LOO stable</title><rect x="1114.41" y="222.0" width="10.93" height="17"/></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.scanobject › runtime.typePointers.next › runtime.getGCMask
 mean per run: baseline 6,036,216 · candidate 7,444,666 (+23.3%)
 not tested (below --min-weight)</title><rect x="1114.41" y="240.0" width="1.78" height="17"/></g>
@@ -395,7 +395,7 @@ mean per run: baseline 6,639,838 · candidate 6,941,648 (+4.5%)
 not tested (below --min-weight)</title><rect x="1131.10" y="222.0" width="1.80" height="17"/></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot
 mean per run: baseline 51,006,025 · candidate 46,478,863 (−8.9%)
-unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.1%] · p 3.85e-1 · q 9.78e-1</title><rect x="1141.74" y="204.0" width="12.90" height="17"/></g>
+unchanged · HL shift −0.1% of total, 95% CI [−0.2%, +0.1%] · p 3.85e-1 · q 9.78e-1 · Cliff&apos;s d −0.16 · LOO stable</title><rect x="1141.74" y="204.0" width="12.90" height="17"/></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markrootBlock
 mean per run: baseline 18,812,873 · candidate 17,404,423 (−7.5%)
 not tested (below --min-weight)</title><rect x="1141.74" y="222.0" width="4.79" height="17"/></g>
@@ -404,7 +404,7 @@ mean per run: baseline 18,812,873 · candidate 17,404,423 (−7.5%)
 not tested (below --min-weight)</title><rect x="1141.74" y="240.0" width="4.79" height="17"/></g>
 <g class="f n1"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1
 mean per run: baseline 31,187,116 · candidate 28,068,404 (−10.0%)
-unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.0%] · p 3.63e-1 · q 9.78e-1</title><rect x="1146.53" y="222.0" width="7.84" height="17"/></g>
+unchanged · HL shift −0.0% of total, 95% CI [−0.2%, +0.0%] · p 3.63e-1 · q 9.78e-1 · Cliff&apos;s d −0.17 · LOO stable</title><rect x="1146.53" y="222.0" width="7.84" height="17"/></g>
 <g class="f n0"><title>runtime.gcBgMarkWorker › runtime.systemstack › runtime.gcBgMarkWorker.func2 › runtime.gcDrainMarkWorkerDedicated › runtime.gcDrain › runtime.markroot › runtime.markroot.func1 › runtime.suspendG
 mean per run: baseline 18,410,459 · candidate 16,700,198 (−9.3%)
 not tested (below --min-weight)</title><rect x="1146.53" y="240.0" width="4.65" height="17"/></g>
@@ -434,7 +434,7 @@ mean per run: baseline 6,941,648 · candidate 4,828,973 (−30.4%)
 not tested (below --min-weight)</title><rect x="1157.32" y="204.0" width="1.56" height="17"/></g>
 <g class="f n1"><title>runtime.mcall
 mean per run: baseline 26,257,540 · candidate 25,855,125 (−1.5%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1</title><rect x="1159.96" y="114.0" width="6.90" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.95e-1 · q 9.95e-1 · Cliff&apos;s d +0.00 · LOO stable</title><rect x="1159.96" y="114.0" width="6.90" height="17"/></g>
 <g class="f n0"><title>runtime.mcall › runtime.park_m
 mean per run: baseline 19,919,513 · candidate 19,919,513 (+0.0%)
 not tested (below --min-weight)</title><rect x="1159.96" y="132.0" width="5.27" height="17"/></g>
@@ -470,7 +470,7 @@ mean per run: baseline 5,030,180 · candidate 4,929,576 (−2.0%)
 not tested (below --min-weight)</title><rect x="1165.23" y="150.0" width="1.32" height="17"/></g>
 <g class="f n1"><title>runtime.bgsweep
 mean per run: baseline 25,050,296 · candidate 22,434,603 (−10.4%)
-unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.30e-1 · q 9.95e-1</title><rect x="1166.85" y="114.0" width="6.28" height="17"/></g>
+unchanged · HL shift +0.0% of total, 95% CI [−0.1%, +0.1%] · p 9.30e-1 · q 9.95e-1 · Cliff&apos;s d +0.02 · LOO stable</title><rect x="1166.85" y="114.0" width="6.28" height="17"/></g>
 <g class="f n0"><title>runtime.bgsweep › runtime.sweepone
 mean per run: baseline 15,191,144 · candidate 18,108,648 (+19.2%)
 not tested (below --min-weight)</title><rect x="1166.85" y="132.0" width="4.41" height="17"/></g>

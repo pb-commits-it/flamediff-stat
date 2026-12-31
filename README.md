@@ -5,9 +5,11 @@ Tell a real performance regression from profiler noise, one call path at a time.
 `flamediff-stat` compares **N baseline runs** with **N candidate runs** of a sampling profiler
 (`perf script`, pprof, or folded stacks from py-spy, inferno and `stackcollapse-*`), aligns the
 call trees across builds, and tests every call path with a rank test, a false-discovery-rate
-correction and a robust effect-size interval. It prints a table, writes JSON, draws a
-differential icicle, and exits `1` only when a regression passes every gate. Single self-contained
-CLI binary, no server.
+correction and a robust effect-size interval. It prints a table (with optional self-vs-callee
+attribution), writes JSON (schema 1 or schema 2 with CI gate metadata) and OASIS SARIF 2.1.0,
+draws differential icicle or bottom-up flamegraph SVGs, compares multiple metrics together
+(`flamediff-stat multi`), and exits `1` only when a regression passes every gate. Single
+self-contained CLI binary, no server.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/perf-slow10-dark.svg">
@@ -16,6 +18,13 @@ CLI binary, no server.
 
 *20 vs 20 `perf` runs of `bench/workload-rs`, the candidate doing 10% more mixing rounds. Only
 paths that passed every gate are coloured. Drawn by `flamediff-stat compare --svg`.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/perf-slow10-flamegraph-dark.svg">
+  <img alt="Differential flamegraph (root at bottom, callees stacked upward): 20 baseline vs 20 candidate perf runs of a Rust workload." src="assets/perf-slow10-flamegraph-light.svg">
+</picture>
+
+*Same comparison rendered in bottom-up flamegraph orientation via `flamediff-stat compare --svg --layout flamegraph`.*
 
 ## Why
 
@@ -64,6 +73,62 @@ Regressions: 1 origin(s), 12 caller path(s); change = Hodges-Lehmann shift in % 
 `flamediff-stat fold` prints normalized, canonical folded stacks; frame names holding `;` or
 control characters (Go generic shapes, some C++ names) are escaped one-to-one and such output
 starts with a `# flamediff-stat folded v1` header that tells the reader to decode them.
+`flamediff-stat multi` compares multiple metric channels (CPU, heap allocations, off-CPU switch
+events, or custom channels) from multi-metric pprof/perf files (`--all-metrics`,
+`--pprof-sample-types`, `--perf-events`) or per-channel files (`--baseline-channel NAME=PATH` /
+`--candidate-channel NAME=PATH`) with optional global FDR pooling and cross-metric tradeoff
+detection.
+
+## What is new in v0.2.0
+
+- **Streaming bounded-memory parsers**: `parse_profile_reader` and CLI loading stream inputs
+  without whole-file buffers. Per-format memory bounds: `O(max_line_bytes + profile)` for folded
+  and `perf script` (no whole-file buffer), `O(max_decompressed_bytes + profile)` for gzipped
+  pprof (compressed stream decodes directly through `MultiGzDecoder`), and
+  `O(max_input_bytes + profile)` for raw pprof. Opt-in `--max-line-bytes` caps single text lines
+  and pprof `string_table` entries (default `1 GiB` to preserve v0.1 compatibility for very deep
+  folded lines).
+- **BCa bootstrap intervals, effect-size stability, and FDR diagnostics**: `--ci-method bca`
+  computes bias-corrected and accelerated bootstrap CIs with a denominator pole guard (falling
+  back to percentile and recording `ci_method_effective` in JSON v2 and SARIF; for `N > 120` runs
+  jackknife acceleration falls back to `a = 0` with a warning). Every tested path reports Cliff's
+  delta, leave-one-out (LOO) stability diagnostics (`--require-stable` demotes single-run
+  outlier-driven findings and recomputes origins), Sarle's bimodality coefficient (a diagnostic
+  heuristic; skewed unimodal distributions such as Gamma(`k = 0.5`) can also exceed `5/9`), and
+  family-level FDR diagnostics (`fdr_significant`, `alpha_eff`, Storey `pi0_estimate`).
+- **Multi-metric analysis and attribution trees**: `flamediff-stat multi` extracts multiple pprof
+  sample types or `perf script` events in one streaming pass (`sched:sched_switch` is labeled as
+  *off-CPU switch events*, not off-CPU wall duration), pools p-values globally by default (use
+  `--fdr by` for multi-metric CI gating because negatively correlated tradeoffs such as CPU vs
+  allocations can violate BH's PRDS assumption), and classifies cross-metric tradeoffs.
+  `compare --attribution` prints an iterative self-vs-callee change attribution table.
+- **Differential flamegraph SVG, OASIS SARIF 2.1.0, and JSON v2 CI gate**:
+  - `--layout flamegraph` stacks callees upward from the bottom root row; tooltips include Cliff's
+    delta and LOO stability, and non-ASCII frame names use a conservative fallback advance so label
+    headroom holds.
+  - `--sarif <PATH>` emits SARIF 2.1.0 with FrameId-independent `callPathHash` fingerprints,
+    leaf-first stack frames, escaped `{`/`}` in messages, and optional `--sarif-artifact-uri <URI>`
+    (GitHub Code Scanning displays alerts only when `physicalLocation` is present).
+  - `--json-schema 2` (and `multi --json`) emits `"schema": 2` with `"kind": "compare"|"multi"`
+    and a structured `gate` object (`pass`, `inconclusive`, `fail`). Default `--json` remains
+    `"schema": 1`.
+  - Gate flags: `--fail-on-inconclusive` maps `inconclusive` (low power, boundary ambiguity, or
+    stability demotion) from exit `0` to exit `1` (exit codes remain `0` pass, `1` regression/gate
+    fail, `2` error). `--max-total-regression <FRACTION>` bounds the lower CI of total slowdown
+    (disallowed with `--metric share`; applied independently per channel in `multi`). Without
+    `--max-total-regression`, `--gate-mode origins-only` and `--gate-mode any-regression` produce
+    identical exit codes and differ only in `reasons[]` and the total-regression term; in
+    `origins-only`, `--max-total-regression` sums only outermost regression origins so nested
+    origins are never double-counted.
+  - All requested outputs (`--json`, `--svg`, `--sarif`) are rendered before any file is written,
+    and written atomically via temp file + rename.
+- **Adversarial calibration suite**: `tests/calibration.rs` and `examples/experiments.rs --adversarial`
+  verify FWER, BCa/percentile coverage, power monotonicity, and multi-metric tradeoff recall under
+  bimodal, heavy-tailed non-negative, zero-inflated, and correlated-tree noise.
+- **Library API compatibility (`0.2.0`)**: CLI flags and default JSON schema 1 remain backward
+  compatible with `0.1.0`. The Rust library adds new `pub` fields to `Limits`, `CompareOptions`,
+  `PathStat`, and `Comparison`, along with `SvgOptions` and new modules (`multi`, `sarif`,
+  `stats::stability`).
 
 ## How it decides
 
@@ -185,20 +250,26 @@ and empty profiles are rejected.
   is shown under its package name; use `--keep-suffixes`.
 - `perf script` side-band records (`--show-lost-events`, `--show-task-events`) are recognized by
   the record type after the `time:` field; keep the time field in such captures.
-- Resource bounds (`--max-input-bytes`, `--max-decompressed-bytes`, `--max-stack-depth`,
-  `--max-unique-frames`, `--max-tree-nodes`, `--max-runs-per-side`, `--max-bootstrap-work`) turn
-  hostile or accidental inputs into an error with exit code 2.
+- Seeded bootstrap intervals are deterministic across processes for a fixed input order; reordering
+  the input files changes bootstrap resampling order without changing Mann–Whitney `p` or
+  Hodges–Lehmann point estimates.
+- Resource bounds (`--max-input-bytes`, `--max-line-bytes`, `--max-decompressed-bytes`,
+  `--max-stack-depth`, `--max-unique-frames`, `--max-tree-nodes`, `--max-runs-per-side`,
+  `--max-bootstrap-work`, `--max-output-bytes`) turn hostile or accidental inputs into an error
+  with exit code 2.
 
 ## Reproduce
 
 ```sh
-scripts/verify.sh       # fmt, clippy on 1.85.0 and stable, tests, release build, SVG checks
-scripts/security.sh     # gitleaks (history and tree), cargo audit, npm audit, static checks
+scripts/verify.sh                         # 100% offline: fmt, clippy+tests on 1.85.0 and stable, release build, SVG/JSON/SARIF/multi checks
+VERIFY_STRICT_TREE=1 VERIFY_BENCH=1 scripts/verify.sh   # also run strict tree check and opt-in large-profile benchmark
+scripts/security.sh                       # online: gitleaks (history and tree), cargo audit, npm audit, static checks
 OUT_DIR=$PWD/bench/out/holdout ROUNDS=3000 PY_ROUNDS=160 bench/record.sh   # Docker
 DST=$PWD/bench/holdout SRC=$PWD/bench/out/holdout/corpus bench/make_corpus.sh
-cargo run --release --example experiments -- bench/holdout bench/results/holdout.json
-bench/throughput.sh     # reads the raw perf files under bench/out/holdout
-bench/make_assets.sh    # the figures in assets/
+cargo run --release --example experiments -- bench/holdout bench/results/holdout.json [--adversarial 100]
+bench/throughput.sh                       # reads the raw perf files under bench/out/holdout
+bench/large_profile_bench.sh              # opt-in synthetic large-profile streaming & multi-metric benchmark
+bench/make_assets.sh                      # the 8 icicle and flamegraph figures in assets/
 CHROME_DIR=/opt/google/chrome NODE_DIR=/path/to/node tools/ui/container.sh out/   # axe, Lighthouse, fonts
 ```
 
