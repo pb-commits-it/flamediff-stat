@@ -1,12 +1,15 @@
-//! Self-contained differential icicle SVG.
+//! Self-contained differential icicle and flamegraph SVG.
 //!
-//! Root at the top, callees below. Frame width is the pooled mean inclusive weight over all runs
-//! (additive, so children never exceed their parent and added or removed paths stay visible).
-//! Only paths that passed every gate are coloured: vermilion for regressions (solid outline),
-//! cyanotype for improvements (dashed outline), four steps by relative change; every coloured
-//! label also starts with its signed change, so colour is never the only cue. Fonts are embedded
-//! as WOFF2; there is no script and no external reference. Label text keeps at least 8% of the
-//! frame width free, measured with the embedded monospace advance (0.6 em).
+//! Supports top-down icicle (`SvgLayout::Icicle`, root at top, default) and classic bottom-up
+//! flame graph (`SvgLayout::Flamegraph`, root on the bottom floor, callees stacked upward).
+//! Frame width is the pooled mean inclusive weight over all runs (additive, so children never
+//! exceed their parent and added or removed paths stay visible). Only paths that passed every gate
+//! are coloured: vermilion for regressions (solid outline), cyanotype for improvements (dashed
+//! outline), four steps by relative change; every coloured label also starts with its signed
+//! change, so colour is never the only cue. Fonts are embedded as WOFF2; there is no script and no
+//! external reference. Label text keeps at least 8% of the frame width free, measured with the
+//! embedded monospace advance (`0.6 em`) for subset glyphs and a conservative `1.05 em` advance
+//! for non-subset user frame characters.
 
 use std::fmt::Write as _;
 
@@ -25,6 +28,9 @@ const ROW: f64 = 18.0;
 const LABEL_PX: f64 = 11.0;
 /// Advance of every glyph in the embedded monospace font, in em.
 pub const ADVANCE_EM: f64 = 0.6;
+/// Conservative advance in em used for non-subset Unicode characters in user frame names so
+/// `>= 8%` label headroom holds even when fallback glyphs render at ~1 em.
+pub const FALLBACK_ADVANCE_EM: f64 = 1.05;
 /// Fraction of a frame's width that label text may use: 8.5% headroom with the embedded font,
 /// still over 8% if a viewer falls back to DejaVu Sans Mono (advance 0.602 em).
 pub const TEXT_FILL: f64 = 0.915;
@@ -57,6 +63,44 @@ pub enum Theme {
     Dark,
     /// Follows `prefers-color-scheme`.
     Auto,
+}
+
+/// Vertical orientation of the differential chart.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SvgLayout {
+    /// Root at the top, callees stacked downward (default).
+    #[default]
+    Icicle,
+    /// Classic flame graph: root on the bottom floor, callees stacked upward.
+    Flamegraph,
+}
+
+impl SvgLayout {
+    /// Stable lowercase name.
+    pub fn name(self) -> &'static str {
+        match self {
+            SvgLayout::Icicle => "icicle",
+            SvgLayout::Flamegraph => "flamegraph",
+        }
+    }
+}
+
+/// Options for [`render_svg_with_options`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SvgOptions {
+    /// Colour theme.
+    pub theme: Theme,
+    /// Vertical chart orientation (`Icicle` or `Flamegraph`).
+    pub layout: SvgLayout,
+}
+
+impl Default for SvgOptions {
+    fn default() -> Self {
+        SvgOptions {
+            theme: Theme::Auto,
+            layout: SvgLayout::Icicle,
+        }
+    }
 }
 
 /// One theme's palette (sRGB hex).
@@ -215,7 +259,27 @@ pub fn xml(s: &str) -> String {
     out
 }
 
-/// Characters of label text that fit in `width` user units with 8% headroom.
+/// True if `c` is covered by the embedded FD Mono WOFF2 subset.
+pub fn is_embedded_glyph(c: char) -> bool {
+    let u = c as u32;
+    (0x20..=0x7E).contains(&u) || matches!(u, 0x00B7 | 0x00B1 | 0x00D7 | 0x2026 | 0x203A | 0x2212)
+}
+
+/// Conservative advance of `s` in `em`: `ADVANCE_EM` for embedded subset glyphs and
+/// `FALLBACK_ADVANCE_EM` (`1.05 em`) for non-subset user frame characters.
+pub fn text_advance_em(s: &str) -> f64 {
+    s.chars()
+        .map(|c| {
+            if is_embedded_glyph(c) {
+                ADVANCE_EM
+            } else {
+                FALLBACK_ADVANCE_EM
+            }
+        })
+        .sum()
+}
+
+/// Characters of embedded monospace label text that fit in `width` user units with 8% headroom.
 pub fn fit_chars(width: f64, font_px: f64) -> usize {
     let usable = (width - 6.0) * TEXT_FILL;
     if usable <= 0.0 {
@@ -234,6 +298,45 @@ fn fit(s: &str, n: usize) -> Option<String> {
         return Some(s.to_string());
     }
     let tail: String = s.chars().skip(len - (n - 1)).collect();
+    Some(format!("…{tail}"))
+}
+
+/// Fit `s` inside `width` user units at `font_px`, using conservative advance for any non-subset
+/// Unicode characters while matching [`fit`] identically for pure subset strings.
+fn fit_measured(s: &str, width: f64, font_px: f64) -> Option<String> {
+    let usable = (width - 6.0) * TEXT_FILL;
+    if usable <= 0.0 {
+        return None;
+    }
+    if s.chars().all(is_embedded_glyph) {
+        return fit(s, fit_chars(width, font_px));
+    }
+    let max_em = usable / font_px;
+    if max_em < 3.0 * ADVANCE_EM {
+        return None;
+    }
+    if text_advance_em(s) <= max_em + 1e-9 {
+        return Some(s.to_string());
+    }
+    let chars: Vec<char> = s.chars().collect();
+    let mut used = ADVANCE_EM; // leading ellipsis `…`
+    let mut keep = 0usize;
+    for &ch in chars.iter().rev() {
+        let adv = if is_embedded_glyph(ch) {
+            ADVANCE_EM
+        } else {
+            FALLBACK_ADVANCE_EM
+        };
+        if used + adv > max_em + 1e-9 {
+            break;
+        }
+        used += adv;
+        keep += 1;
+    }
+    if keep < 2 {
+        return None;
+    }
+    let tail: String = chars[chars.len() - keep..].iter().collect();
     Some(format!("…{tail}"))
 }
 
@@ -379,13 +482,33 @@ fn layout(cmp: &Comparison, scale: f64) -> (Vec<Frame>, usize, usize) {
     (frames, hidden, hidden_flagged)
 }
 
-/// Render the comparison as a self-contained SVG document.
+/// Render the comparison as a self-contained icicle SVG document.
 /// Fails with [`crate::Error::Limit`] instead of growing past `max_output_bytes`.
 pub fn render_svg(
     cmp: &Comparison,
     table: &FrameTable,
     theme: Theme,
 ) -> Result<String, crate::Error> {
+    render_svg_with_options(
+        cmp,
+        table,
+        &SvgOptions {
+            theme,
+            layout: SvgLayout::Icicle,
+        },
+    )
+}
+
+/// Render the comparison as a self-contained SVG document with configurable [`SvgOptions`]
+/// (theme and `Icicle` vs `Flamegraph` layout).
+/// Fails with [`crate::Error::Limit`] instead of growing past `max_output_bytes`.
+pub fn render_svg_with_options(
+    cmp: &Comparison,
+    table: &FrameTable,
+    opts: &SvgOptions,
+) -> Result<String, crate::Error> {
+    let theme = opts.theme;
+    let layout_mode = opts.layout;
     let inner = WIDTH - 2.0 * MARGIN;
     let root = cmp.stats[0].pooled_mean.max(f64::MIN_POSITIVE);
     let scale = inner / root;
@@ -527,11 +650,14 @@ pub fn render_svg(
         WIDTH - MARGIN
     );
 
-    // Icicle
+    // Chart frames (top-down icicle or bottom-up flamegraph)
     out.push_str("<g aria-hidden=\"true\">\n");
     for f in &frames {
         let s = &cmp.stats[f.node as usize];
-        let y = top + f64::from(f.depth) * ROW;
+        let y = match layout_mode {
+            SvgLayout::Icicle => top + f64::from(f.depth) * ROW,
+            SvgLayout::Flamegraph => top + f64::from(max_depth - f.depth) * ROW,
+        };
         let class = class_of(s, f.depth);
         let kind = match s.verdict {
             Verdict::Regression => " reg",
@@ -576,17 +702,37 @@ pub fn render_svg(
             },
             match s.verdict {
                 Verdict::Untested => "not tested (below --min-weight)".to_string(),
-                _ => format!(
-                    "{}{} · HL shift {} of total, {}% CI [{}, {}] · p {:.2e} · q {:.2e}",
-                    s.verdict.name(),
-                    if s.origin { " (origin)" } else { "" },
-                    pct(s.hl / cmp.scale),
-                    crate::report::level(cmp.options.ci_level),
-                    pct(s.ci.0 / cmp.scale),
-                    pct(s.ci.1 / cmp.scale),
-                    s.p,
-                    s.q
-                ),
+                _ => {
+                    let cd = if s.cliffs_delta.is_finite() {
+                        if s.cliffs_delta < 0.0 {
+                            format!("−{:.2}", s.cliffs_delta.abs())
+                        } else {
+                            format!("+{:.2}", s.cliffs_delta)
+                        }
+                    } else {
+                        "-".into()
+                    };
+                    let stab = if s.demoted_unstable {
+                        "LOO outlier-driven (demoted)"
+                    } else if s.stability.outlier_driven {
+                        "LOO outlier-driven"
+                    } else {
+                        "LOO stable"
+                    };
+                    format!(
+                        "{}{} · HL shift {} of total, {}% CI [{}, {}] · p {:.2e} · q {:.2e} · Cliff's d {} · {}",
+                        s.verdict.name(),
+                        if s.origin { " (origin)" } else { "" },
+                        pct(s.hl / cmp.scale),
+                        crate::report::level(cmp.options.ci_level),
+                        pct(s.ci.0 / cmp.scale),
+                        pct(s.ci.1 / cmp.scale),
+                        s.p,
+                        s.q,
+                        cd,
+                        stab
+                    )
+                }
             }
         );
         let _ = write!(
@@ -597,7 +743,7 @@ pub fn render_svg(
             f.w.max(0.5),
             ROW - 1.0
         );
-        if let Some(text) = fit(&label, fit_chars(f.w, LABEL_PX)) {
+        if let Some(text) = fit_measured(&label, f.w, LABEL_PX) {
             let _ = write!(
                 out,
                 "<text x=\"{:.2}\" y=\"{:.1}\">{}</text>",
@@ -673,7 +819,7 @@ pub fn render_svg(
             table_top + 20.0
         );
     }
-    let path_chars = fit_chars(WIDTH - MARGIN - cols[4] + 6.0, 11.0);
+    let path_width = WIDTH - MARGIN - cols[4] + 6.0;
     for (i, s) in findings.iter().take(shown).enumerate() {
         let y = table_top + 20.0 + i as f64 * 17.0;
         let what = match (s.verdict, s.origin) {
@@ -682,6 +828,8 @@ pub fn render_svg(
             (_, true) => "origin",
             (_, false) => "caller",
         };
+        let raw_path = path_label(cmp, s.node, table, 512);
+        let fitted_path = fit_measured(&raw_path, path_width, 11.0).unwrap_or_default();
         let _ = writeln!(
             out,
             "<text class=\"t num\" x=\"{}\" y=\"{y}\">{}</text><text class=\"t num\" x=\"{}\" y=\"{y}\">{}</text><text class=\"t num\" x=\"{}\" y=\"{y}\">[{}, {}]</text><text class=\"t num\" x=\"{}\" y=\"{y}\">{:.1e}</text><text class=\"t\" x=\"{}\" y=\"{y}\">{}</text>",
@@ -695,7 +843,7 @@ pub fn render_svg(
             cols[3],
             s.q,
             cols[4],
-            xml(&path_label(cmp, s.node, table, path_chars))
+            xml(&fitted_path)
         );
     }
     if callers > 0 {

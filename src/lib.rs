@@ -16,6 +16,7 @@ pub mod normalize;
 pub mod parse;
 pub mod profile;
 pub mod report;
+pub mod sarif;
 pub mod stats;
 pub mod svg;
 pub mod tree;

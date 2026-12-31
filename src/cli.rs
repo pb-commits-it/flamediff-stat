@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
@@ -14,6 +15,8 @@ use flamediff_stat::multi::{
 use flamediff_stat::normalize::NormalizeOptions;
 use flamediff_stat::parse::perf::{self, PerfOptions, PerfWeight};
 use flamediff_stat::parse::pprof::{self, PprofOptions, SampleTypeSelect};
+use flamediff_stat::report::{GateMode, GatePolicy};
+use flamediff_stat::sarif::{self, SarifOptions};
 use flamediff_stat::stats::{CiMethod, Fdr, Rng};
 use flamediff_stat::{
     CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
@@ -70,12 +73,27 @@ struct CompareArgs {
     /// Write the JSON report here (`-` for stdout, which replaces the table).
     #[arg(long, value_name = "PATH")]
     json: Option<PathBuf>,
-    /// Write a differential icicle SVG here.
+    /// JSON schema version: 1 (v0.1 compatible default) or 2 (adds gate, stability, attribution).
+    #[arg(long, default_value_t = 1, value_name = "1|2")]
+    json_schema: u8,
+    /// Write an OASIS SARIF 2.1.0 findings report here (`-` for stdout).
+    #[arg(long, value_name = "PATH")]
+    sarif: Option<PathBuf>,
+    /// Optional relative repository artifact URI attached as SARIF physicalLocation (required by
+    /// GitHub Code Scanning to display alerts).
+    #[arg(long, value_name = "URI")]
+    sarif_artifact_uri: Option<String>,
+    /// Write a differential SVG here.
     #[arg(long, value_name = "PATH")]
     svg: Option<PathBuf>,
+    /// SVG vertical layout: icicle (root at top, default) or flamegraph (root at bottom).
+    #[arg(long, value_enum, default_value = "icicle")]
+    layout: LayoutArg,
     /// SVG colours: light, dark, or auto (follows the viewer's colour scheme).
     #[arg(long, value_enum, default_value = "auto")]
     theme: ThemeArg,
+    #[command(flatten)]
+    gate: GateArgs,
     #[command(flatten)]
     input: InputArgs,
 }
@@ -117,8 +135,61 @@ struct MultiArgs {
     /// Write the schema-2 multi-metric JSON report here (`-` for stdout).
     #[arg(long, value_name = "PATH")]
     json: Option<PathBuf>,
+    /// Write an OASIS SARIF 2.1.0 findings report here (`-` for stdout).
+    #[arg(long, value_name = "PATH")]
+    sarif: Option<PathBuf>,
+    /// Optional relative repository artifact URI attached as SARIF physicalLocation (required by
+    /// GitHub Code Scanning to display alerts).
+    #[arg(long, value_name = "URI")]
+    sarif_artifact_uri: Option<String>,
+    #[command(flatten)]
+    gate: GateArgs,
     #[command(flatten)]
     input: InputArgs,
+}
+
+#[derive(Args, Debug)]
+struct GateArgs {
+    /// Gate mode: any-regression (default) or origins-only. Without --max-total-regression, both
+    /// modes produce identical exit codes and differ only in reasons[] and the total-regression
+    /// term (origins-only sums only outermost regression origins so nested origins are never
+    /// double-counted).
+    #[arg(long, value_enum, default_value = "any-regression")]
+    gate_mode: GateModeArg,
+    /// Exit 1 when the gate status is inconclusive (low power, boundary ambiguity, or stability
+    /// demotion) instead of 0.
+    #[arg(long)]
+    fail_on_inconclusive: bool,
+    /// Fail when the lower CI bound of total regression (root in any-regression, or sum of
+    /// outermost regression origins in origins-only) exceeds this fraction of baseline mean total.
+    /// Applied independently per channel in `multi`; disallowed with `--metric share`.
+    #[arg(long, value_parser = fraction, value_name = "FRACTION")]
+    max_total_regression: Option<f64>,
+}
+
+impl GateArgs {
+    fn policy(&self) -> GatePolicy {
+        GatePolicy {
+            mode: match self.gate_mode {
+                GateModeArg::AnyRegression => GateMode::AnyRegression,
+                GateModeArg::OriginsOnly => GateMode::OriginsOnly,
+            },
+            fail_on_inconclusive: self.fail_on_inconclusive,
+            max_total_regression: self.max_total_regression,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum LayoutArg {
+    Icicle,
+    Flamegraph,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum GateModeArg {
+    AnyRegression,
+    OriginsOnly,
 }
 
 #[derive(Args, Debug)]
@@ -607,18 +678,53 @@ fn cmd_fold(args: &FoldArgs) -> Result<ExitCode, Error> {
     Ok(ExitCode::SUCCESS)
 }
 
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
 fn write_out(path: &PathBuf, text: &str) -> Result<(), Error> {
     if path.as_os_str() == "-" {
         let _ = std::io::stdout().lock().write_all(text.as_bytes());
         return Ok(());
     }
-    std::fs::write(path, text).map_err(|error| Error::Io {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let fname = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("output");
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = parent.join(format!(".{fname}.fds-tmp-{}-{seq}", std::process::id()));
+    let io_err = |error| Error::Io {
         source_name: path.display().to_string(),
         error,
-    })
+    };
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(io_err)?;
+    if let Err(error) = f.write_all(text.as_bytes()) {
+        drop(f);
+        let _ = std::fs::remove_file(&tmp);
+        return Err(io_err(error));
+    }
+    drop(f);
+    if let Err(error) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(io_err(error));
+    }
+    Ok(())
 }
 
 fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
+    if args.json_schema != 1 && args.json_schema != 2 {
+        return Err(Error::Input(format!(
+            "unsupported --json-schema {} (expected 1 or 2)",
+            args.json_schema
+        )));
+    }
+    let policy = args.gate.policy();
     let mut loader = Loader::new(&args.input);
     let mut base = Vec::with_capacity(args.baseline.len());
     for f in &args.baseline {
@@ -630,19 +736,47 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
     }
     let opts = args.stats.options(&loader.opts.limits);
     let cmp = compare(&base, &cand, &opts)?;
-    let json_stdout = args.json.as_ref().is_some_and(|p| p.as_os_str() == "-");
+    let gate = report::evaluate_gate(&cmp, &loader.table, &policy)?;
+
+    // Render every requested output in memory BEFORE writing any file so errors never leave partial files.
+    let mut pending: Vec<(&PathBuf, String)> = Vec::new();
     if let Some(p) = &args.json {
-        write_out(p, &report::render_json(&cmp, &loader.table)?)?;
+        let text = if args.json_schema == 2 {
+            report::render_json_v2(&cmp, &loader.table, &policy)?
+        } else {
+            report::render_json(&cmp, &loader.table)?
+        };
+        pending.push((p, text));
     }
     if let Some(p) = &args.svg {
-        let theme = match args.theme {
-            ThemeArg::Light => svg::Theme::Light,
-            ThemeArg::Dark => svg::Theme::Dark,
-            ThemeArg::Auto => svg::Theme::Auto,
+        let svg_opts = svg::SvgOptions {
+            theme: match args.theme {
+                ThemeArg::Light => svg::Theme::Light,
+                ThemeArg::Dark => svg::Theme::Dark,
+                ThemeArg::Auto => svg::Theme::Auto,
+            },
+            layout: match args.layout {
+                LayoutArg::Icicle => svg::SvgLayout::Icicle,
+                LayoutArg::Flamegraph => svg::SvgLayout::Flamegraph,
+            },
         };
-        write_out(p, &svg::render_svg(&cmp, &loader.table, theme)?)?;
+        pending.push((
+            p,
+            svg::render_svg_with_options(&cmp, &loader.table, &svg_opts)?,
+        ));
     }
-    if !json_stdout {
+    if let Some(p) = &args.sarif {
+        let sarif_opts = SarifOptions {
+            artifact_uri: args.sarif_artifact_uri.clone(),
+        };
+        pending.push((p, sarif::render_sarif(&cmp, &loader.table, &sarif_opts)?));
+    }
+
+    let stdout_taken = pending.iter().any(|(p, _)| p.as_os_str() == "-");
+    for (p, text) in &pending {
+        write_out(p, text)?;
+    }
+    if !stdout_taken {
         let mut table_out = report::render_table(&cmp, &loader.table, args.top, args.all);
         if args.attribution {
             let attr = AttributionTree::from_comparison(&cmp);
@@ -655,11 +789,7 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
         }
         let _ = std::io::stdout().lock().write_all(table_out.as_bytes());
     }
-    Ok(if cmp.regressions() > 0 {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    })
+    Ok(ExitCode::from(gate.exit_code))
 }
 
 fn parse_channel_spec(spec: &str) -> Result<(String, PathBuf), Error> {
@@ -798,25 +928,42 @@ fn cmd_multi(args: &MultiArgs) -> Result<ExitCode, Error> {
         });
     }
 
+    let policy = args.gate.policy();
     let opts = MultiCompareOptions {
         compare: args.stats.options(&loader.opts.limits),
         global_fdr: !args.no_global_fdr,
     };
     let mc = compare_multi(&channels, &opts)?;
-    let json_stdout = args.json.as_ref().is_some_and(|p| p.as_os_str() == "-");
+    let gate = report::evaluate_multi_gate(&mc, &loader.table, &policy)?;
+
+    // Render all requested outputs before writing any of them.
+    let mut pending: Vec<(&PathBuf, String)> = Vec::new();
     if let Some(p) = &args.json {
-        write_out(p, &report::render_multi_json(&mc, &loader.table)?)?;
+        pending.push((
+            p,
+            report::render_multi_json_with_gate(&mc, &loader.table, &policy)?,
+        ));
     }
-    if !json_stdout {
+    if let Some(p) = &args.sarif {
+        let sarif_opts = SarifOptions {
+            artifact_uri: args.sarif_artifact_uri.clone(),
+        };
+        pending.push((
+            p,
+            sarif::render_multi_sarif(&mc, &loader.table, &sarif_opts)?,
+        ));
+    }
+
+    let stdout_taken = pending.iter().any(|(p, _)| p.as_os_str() == "-");
+    for (p, text) in &pending {
+        write_out(p, text)?;
+    }
+    if !stdout_taken {
         let _ = std::io::stdout().lock().write_all(
             report::render_multi_table(&mc, &loader.table, args.top, args.all).as_bytes(),
         );
     }
-    Ok(if mc.any_regression() {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    })
+    Ok(ExitCode::from(gate.exit_code))
 }
 
 fn cmd_aa(args: &AaArgs) -> Result<ExitCode, Error> {

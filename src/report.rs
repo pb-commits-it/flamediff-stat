@@ -15,9 +15,11 @@ pub fn sanitize(s: &str) -> String {
 
 use std::fmt::Write as _;
 
-use crate::compare::{Comparison, PathStat, Verdict};
+use crate::compare::{Comparison, Metric, PathStat, Verdict};
 use crate::multi::{AttributionTree, MultiComparison};
 use crate::profile::FrameTable;
+use crate::stats::Fdr;
+use crate::stats::mwu::min_attainable_p;
 
 /// Confidence level as a percentage label: `95`, `90`, `99.9`.
 pub fn level(l: f64) -> String {
@@ -587,9 +589,475 @@ pub(crate) fn format_fdr_diag_json(d: &crate::stats::FdrDiagnostics) -> String {
     )
 }
 
-/// Machine-readable multi-metric report, schema 2 (`"kind": "multi"`). Strictly enforces
-/// `max_output_bytes`.
+/// Policy mode for CI regression gating.
+///
+/// Without `--max-total-regression`, `AnyRegression` and `OriginsOnly` produce identical exit
+/// codes (every flagged regression tree has at least one regression origin) and differ only in
+/// `reasons[]` and the total-regression term.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GateMode {
+    /// Fail on any flagged regression or when the root node's lower CI bound exceeds
+    /// `max_total_regression`; `reasons[]` lists all regression findings (origins + callers).
+    #[default]
+    AnyRegression,
+    /// Fail on any flagged regression origin or when the sum of positive lower CI bounds across
+    /// outermost regression origins exceeds `max_total_regression` (preventing nested-origin and
+    /// caller double-counting); `reasons[]` lists only origin findings.
+    OriginsOnly,
+}
+
+impl GateMode {
+    /// Stable lowercase name.
+    pub fn name(self) -> &'static str {
+        match self {
+            GateMode::AnyRegression => "any-regression",
+            GateMode::OriginsOnly => "origins-only",
+        }
+    }
+}
+
+/// CI regression gate configuration.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GatePolicy {
+    /// Whether total-regression checks and reported reasons cover all paths or outermost origins.
+    pub mode: GateMode,
+    /// Map `GateStatus::Inconclusive` to exit code `1` instead of `0`.
+    pub fail_on_inconclusive: bool,
+    /// Optional upper bound on total regression fraction of baseline mean run total (per channel
+    /// in multi-metric comparisons; disallowed with `Metric::Share`).
+    pub max_total_regression: Option<f64>,
+}
+
+/// Outcome category of a CI gate evaluation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GateStatus {
+    /// No regression breached the policy and no inconclusive condition fired.
+    Pass,
+    /// No regression failed the gate, but low power, boundary ambiguity, or stability demotion occurred.
+    Inconclusive,
+    /// At least one regression or total-regression budget breached the policy.
+    Fail,
+}
+
+impl GateStatus {
+    /// Stable lowercase name.
+    pub fn name(self) -> &'static str {
+        match self {
+            GateStatus::Pass => "pass",
+            GateStatus::Inconclusive => "inconclusive",
+            GateStatus::Fail => "fail",
+        }
+    }
+}
+
+/// Result of evaluating a [`GatePolicy`] on a comparison.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GateEvaluation {
+    /// True iff `exit_code == 0`.
+    pub passed: bool,
+    /// High-level gate verdict (`pass`, `inconclusive`, or `fail`).
+    pub status: GateStatus,
+    /// Process exit code (`0` or `1`; usage/input/limit errors exit `2`).
+    pub exit_code: u8,
+    /// Human-readable reasons explaining failures or inconclusive conditions.
+    pub reasons: Vec<String>,
+}
+
+fn outermost_regression_origin_ci_lo_sum(cmp: &Comparison) -> f64 {
+    let mut has_reg_origin_ancestor = vec![false; cmp.tree.len()];
+    let mut sum = 0.0;
+    for node in cmp.tree.preorder() {
+        let s = &cmp.stats[node as usize];
+        let is_reg_origin = s.verdict == Verdict::Regression && s.origin;
+        if is_reg_origin && !has_reg_origin_ancestor[node as usize] && s.ci.0.is_finite() {
+            sum += s.ci.0.max(0.0);
+        }
+        let child_anc = has_reg_origin_ancestor[node as usize] || is_reg_origin;
+        for &c in &cmp.tree.children[node as usize] {
+            has_reg_origin_ancestor[c as usize] = child_anc;
+        }
+    }
+    sum
+}
+
+/// Evaluate `policy` against a single-metric [`Comparison`].
+///
+/// Rejects `Metric::Share` combined with `max_total_regression` with [`crate::Error::Input`].
+pub fn evaluate_gate(
+    cmp: &Comparison,
+    table: &FrameTable,
+    policy: &GatePolicy,
+) -> Result<GateEvaluation, crate::Error> {
+    if policy.max_total_regression.is_some() && cmp.options.metric == Metric::Share {
+        return Err(crate::Error::Input(
+            "--max-total-regression cannot be used with --metric share (share metric cannot measure overall total slowdown)"
+                .into(),
+        ));
+    }
+
+    let mut fail_reasons = Vec::new();
+    let flagged_regs = cmp.flagged(Verdict::Regression);
+    match policy.mode {
+        GateMode::AnyRegression => {
+            for s in &flagged_regs {
+                fail_reasons.push(format!(
+                    "regression ({}): {} (HL {} of total, q={})",
+                    if s.origin { "origin" } else { "caller" },
+                    path_label(cmp, s.node, table, 72),
+                    pct(s.hl / cmp.scale),
+                    pval(s.q)
+                ));
+            }
+            if let Some(max_tot) = policy.max_total_regression {
+                let root = &cmp.stats[0];
+                if root.verdict != Verdict::Untested
+                    && root.ci.0.is_finite()
+                    && cmp.base_total_mean > 0.0
+                {
+                    let frac = root.ci.0 / cmp.base_total_mean;
+                    if frac > max_tot {
+                        fail_reasons.push(format!(
+                            "total regression lower CI bound ({:.2}%) exceeds --max-total-regression ({:.2}%)",
+                            frac * 100.0,
+                            max_tot * 100.0
+                        ));
+                    }
+                }
+            }
+        }
+        GateMode::OriginsOnly => {
+            for s in flagged_regs.iter().filter(|s| s.origin) {
+                fail_reasons.push(format!(
+                    "regression origin: {} (HL {} of total, q={})",
+                    path_label(cmp, s.node, table, 72),
+                    pct(s.hl / cmp.scale),
+                    pval(s.q)
+                ));
+            }
+            if let Some(max_tot) = policy.max_total_regression {
+                if cmp.base_total_mean > 0.0 {
+                    let sum_lo = outermost_regression_origin_ci_lo_sum(cmp);
+                    let frac = sum_lo / cmp.base_total_mean;
+                    if frac > max_tot {
+                        fail_reasons.push(format!(
+                            "outermost regression origins lower CI sum ({:.2}%) exceeds --max-total-regression ({:.2}%)",
+                            frac * 100.0,
+                            max_tot * 100.0
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    if !fail_reasons.is_empty() {
+        return Ok(GateEvaluation {
+            passed: false,
+            status: GateStatus::Fail,
+            exit_code: 1,
+            reasons: fail_reasons,
+        });
+    }
+
+    // Inconclusive predicates (I1: low power, I2: boundary ambiguity, I3: instability demotion).
+    let mut inconc_reasons = Vec::new();
+    if cmp.tested > 0 {
+        let min_p = min_attainable_p(cmp.n_base, cmp.n_cand);
+        let c_fdr: f64 = match cmp.options.fdr {
+            Fdr::Bh => 1.0,
+            Fdr::By => (1..=cmp.tested).map(|i| 1.0 / i as f64).sum(),
+        };
+        if min_p * (cmp.tested as f64) * c_fdr > cmp.options.alpha {
+            inconc_reasons.push(format!(
+                "low statistical power: min attainable p ({min_p:.2e}) * {} tested * {:.2} > alpha ({})",
+                cmp.tested, c_fdr, cmp.options.alpha
+            ));
+        }
+    }
+    let min_delta_abs = cmp.options.min_delta * cmp.scale;
+    let boundary_ambiguous = cmp.stats.iter().any(|s| {
+        if s.verdict == Verdict::Untested {
+            return false;
+        }
+        if s.q <= cmp.options.alpha && s.hl >= min_delta_abs && s.delta_mean > 0.0 {
+            let straddles = !s.ci.0.is_finite() || s.ci.0 <= 0.0;
+            let too_wide = cmp.options.max_ci_width.is_some_and(|w| {
+                !s.ci.1.is_finite() || !s.ci.0.is_finite() || s.ci.1 - s.ci.0 > w * cmp.scale
+            });
+            straddles || too_wide
+        } else {
+            false
+        }
+    });
+    if boundary_ambiguous {
+        inconc_reasons.push(
+            "boundary ambiguity: at least one path meets q <= alpha and min_delta with CI straddling 0 or exceeding max_ci_width"
+                .into(),
+        );
+    }
+    if cmp.demoted_unstable > 0 {
+        inconc_reasons.push(format!(
+            "instability demotion: {} flagged path(s) demoted by --require-stable",
+            cmp.demoted_unstable
+        ));
+    }
+
+    if !inconc_reasons.is_empty() {
+        let exit_code = u8::from(policy.fail_on_inconclusive);
+        return Ok(GateEvaluation {
+            passed: exit_code == 0,
+            status: GateStatus::Inconclusive,
+            exit_code,
+            reasons: inconc_reasons,
+        });
+    }
+
+    Ok(GateEvaluation {
+        passed: true,
+        status: GateStatus::Pass,
+        exit_code: 0,
+        reasons: Vec::new(),
+    })
+}
+
+/// Evaluate `policy` across all channels of a [`MultiComparison`].
+///
+/// `--max-total-regression` is applied independently per channel.
+pub fn evaluate_multi_gate(
+    mc: &MultiComparison,
+    table: &FrameTable,
+    policy: &GatePolicy,
+) -> Result<GateEvaluation, crate::Error> {
+    let mut fail_reasons = Vec::new();
+    let mut inconc_reasons = Vec::new();
+    for ch in &mc.channels {
+        let g = evaluate_gate(&ch.comparison, table, policy)?;
+        match g.status {
+            GateStatus::Fail => {
+                for r in g.reasons {
+                    fail_reasons.push(format!("[{}] {r}", sanitize(&ch.name)));
+                }
+            }
+            GateStatus::Inconclusive => {
+                for r in g.reasons {
+                    inconc_reasons.push(format!("[{}] {r}", sanitize(&ch.name)));
+                }
+            }
+            GateStatus::Pass => {}
+        }
+    }
+    if !fail_reasons.is_empty() {
+        return Ok(GateEvaluation {
+            passed: false,
+            status: GateStatus::Fail,
+            exit_code: 1,
+            reasons: fail_reasons,
+        });
+    }
+    if !inconc_reasons.is_empty() {
+        let exit_code = u8::from(policy.fail_on_inconclusive);
+        return Ok(GateEvaluation {
+            passed: exit_code == 0,
+            status: GateStatus::Inconclusive,
+            exit_code,
+            reasons: inconc_reasons,
+        });
+    }
+    Ok(GateEvaluation {
+        passed: true,
+        status: GateStatus::Pass,
+        exit_code: 0,
+        reasons: Vec::new(),
+    })
+}
+
+fn format_gate_json(g: &GateEvaluation) -> String {
+    let reasons: Vec<String> = g.reasons.iter().map(|r| json_str(r)).collect();
+    format!(
+        "{{\"passed\": {}, \"status\": {}, \"exit_code\": {}, \"reasons\": [{}]}}",
+        g.passed,
+        json_str(g.status.name()),
+        g.exit_code,
+        reasons.join(", ")
+    )
+}
+
+/// Machine-readable single-metric report, schema 2 (`"kind": "compare"`), including CI gate
+/// evaluation, FDR diagnostics, BCa effective method, Cliff's delta, LOO stability, and
+/// self-vs-callee attribution. Strictly enforces `max_output_bytes`.
+pub fn render_json_v2(
+    cmp: &Comparison,
+    table: &FrameTable,
+    policy: &GatePolicy,
+) -> Result<String, crate::Error> {
+    let gate = evaluate_gate(cmp, table, policy)?;
+    let attr_tree = AttributionTree::from_comparison(cmp);
+    let o = &cmp.options;
+    let mut out = String::new();
+    out.push_str("{\n");
+    let _ = writeln!(out, "  \"schema\": 2,");
+    let _ = writeln!(out, "  \"kind\": \"compare\",");
+    let _ = writeln!(
+        out,
+        "  \"tool\": {{\"name\": \"flamediff-stat\", \"version\": {}}},",
+        json_str(env!("CARGO_PKG_VERSION"))
+    );
+    let _ = writeln!(
+        out,
+        "  \"settings\": {{\"test\": \"mann-whitney-u-two-sided\", \"fdr\": {}, \"alpha\": {}, \"metric\": {}, \"min_weight\": {}, \"min_delta\": {}, \"max_ci_width\": {}, \"bootstrap\": {}, \"ci_level\": {}, \"ci_method\": {}, \"require_stable\": {}, \"gate_mode\": {}, \"fail_on_inconclusive\": {}, \"max_total_regression\": {}, \"seed\": {}, \"prng\": \"xoshiro256**/splitmix64\", \"path_hash\": \"fnv1a64\"}},",
+        json_str(match o.fdr {
+            Fdr::Bh => "bh",
+            Fdr::By => "by",
+        }),
+        json_num(o.alpha),
+        json_str(o.metric.name()),
+        json_num(o.min_weight),
+        json_num(o.min_delta),
+        o.max_ci_width.map_or("null".into(), json_num),
+        o.bootstrap,
+        json_num(o.ci_level),
+        json_str(o.ci_method.name()),
+        o.require_stable,
+        json_str(policy.mode.name()),
+        policy.fail_on_inconclusive,
+        policy.max_total_regression.map_or("null".into(), json_num),
+        o.seed
+    );
+    let _ = writeln!(out, "  \"ci_method\": {},", json_str(o.ci_method.name()));
+    let _ = writeln!(out, "  \"demoted_unstable\": {},", cmp.demoted_unstable);
+    let _ = writeln!(
+        out,
+        "  \"fdr_diagnostics\": {},",
+        format_fdr_diag_json(&cmp.fdr_diag)
+    );
+    let _ = writeln!(out, "  \"gate\": {},", format_gate_json(&gate));
+
+    let meta_need: usize = json_len(&cmp.unit)
+        + cmp
+            .inputs
+            .iter()
+            .map(|m| json_len(&m.source))
+            .sum::<usize>()
+        + cmp.warnings.iter().map(|w| json_len(w)).sum::<usize>();
+    over_budget(out.len() + meta_need, cmp)?;
+    let _ = writeln!(out, "  \"unit\": {},", json_str(&cmp.unit));
+    let run = |m: &crate::ProfileMeta| {
+        format!(
+            "{{\"source\": {}, \"format\": {}, \"records\": {}, \"total_weight\": {}, \"unknown_weight\": {}, \"skipped_records\": {}}}",
+            json_str(&m.source),
+            json_str(m.format.name()),
+            m.records,
+            json_num(m.total_weight),
+            json_num(m.unknown_weight),
+            m.skipped_records
+        )
+    };
+    let list = |ms: &[crate::ProfileMeta]| ms.iter().map(run).collect::<Vec<_>>().join(",\n      ");
+    let _ = writeln!(
+        out,
+        "  \"runs\": {{\n    \"baseline\": [\n      {}\n    ],\n    \"candidate\": [\n      {}\n    ]\n  }},",
+        list(&cmp.inputs[..cmp.n_base]),
+        list(&cmp.inputs[cmp.n_base..])
+    );
+    let _ = writeln!(
+        out,
+        "  \"totals\": {{\"baseline_mean\": {}, \"candidate_mean\": {}, \"pooled_mean\": {}}},",
+        json_num(cmp.base_total_mean),
+        json_num(cmp.cand_total_mean),
+        json_num(cmp.pooled_total_mean)
+    );
+    let origins = cmp
+        .stats
+        .iter()
+        .filter(|s| s.origin && matches!(s.verdict, Verdict::Regression | Verdict::Improvement))
+        .count();
+    let _ = writeln!(
+        out,
+        "  \"summary\": {{\"nodes\": {}, \"tested\": {}, \"regressions\": {}, \"improvements\": {}, \"origins\": {}, \"demoted_unstable\": {}}},",
+        cmp.tree.len(),
+        cmp.tested,
+        cmp.regressions(),
+        cmp.improvements(),
+        origins,
+        cmp.demoted_unstable
+    );
+    let warnings: Vec<String> = cmp.warnings.iter().map(|w| json_str(w)).collect();
+    let _ = writeln!(out, "  \"warnings\": [{}],", warnings.join(", "));
+    over_budget(out.len(), cmp)?;
+    out.push_str("  \"paths\": [");
+    let mut first = true;
+    for node in cmp.tree.preorder() {
+        let s = &cmp.stats[node as usize];
+        if s.verdict == Verdict::Untested {
+            continue;
+        }
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        let raw = cmp.path_names(node, table);
+        let need: usize = raw.iter().map(|n| json_len(n) + 2).sum();
+        over_budget(out.len() + need, cmp)?;
+        let mut names = String::with_capacity(need);
+        for (i, n) in raw.iter().enumerate() {
+            if i > 0 {
+                names.push_str(", ");
+            }
+            json_str_into(&mut names, n);
+        }
+        let rel = if s.base_mean > 0.0 {
+            json_num(s.delta_mean / s.base_mean)
+        } else {
+            "null".into()
+        };
+        let attr = &attr_tree.nodes[node as usize];
+        let _ = write!(
+            out,
+            "\n    {{\"path\": [{}], \"verdict\": {}, \"origin\": {}, \"base_mean\": {}, \"cand_mean\": {}, \"delta_mean\": {}, \"delta_of_total\": {}, \"relative\": {}, \"ci\": [{}, {}], \"ci_method_effective\": {}, \"bca_acceleration_fallback\": {}, \"hl_shift\": {}, \"p\": {}, \"q\": {}, \"exact\": {}, \"cliffs_delta\": {}, \"demoted_unstable\": {}, \"base_self_mean\": {}, \"cand_self_mean\": {}, \"stability\": {}, \"attribution\": {}}}",
+            names,
+            json_str(s.verdict.name()),
+            s.origin,
+            json_num(s.base_mean),
+            json_num(s.cand_mean),
+            json_num(s.delta_mean),
+            json_num(s.delta_mean / cmp.scale),
+            rel,
+            json_num(s.ci.0),
+            json_num(s.ci.1),
+            json_str(s.ci_method_effective.name()),
+            s.bca_acceleration_fallback,
+            json_num(s.hl),
+            json_num(s.p),
+            json_num(s.q),
+            s.exact,
+            json_num(s.cliffs_delta),
+            s.demoted_unstable,
+            json_num(s.base_self_mean),
+            json_num(s.cand_self_mean),
+            format_stability_json(&s.stability),
+            format_attribution_json(attr)
+        );
+        over_budget(out.len(), cmp)?;
+    }
+    out.push_str("\n  ]\n}\n");
+    over_budget(out.len(), cmp)?;
+    Ok(out)
+}
+
+/// Machine-readable multi-metric report, schema 2 (`"kind": "multi"`), using the default gate
+/// policy. Strictly enforces `max_output_bytes`.
 pub fn render_multi_json(mc: &MultiComparison, table: &FrameTable) -> Result<String, crate::Error> {
+    render_multi_json_with_gate(mc, table, &GatePolicy::default())
+}
+
+/// Machine-readable multi-metric report, schema 2 (`"kind": "multi"`), including the evaluated
+/// CI gate policy. Strictly enforces `max_output_bytes`.
+pub fn render_multi_json_with_gate(
+    mc: &MultiComparison,
+    table: &FrameTable,
+    policy: &GatePolicy,
+) -> Result<String, crate::Error> {
+    let gate = evaluate_multi_gate(mc, table, policy)?;
     let max = mc
         .channels
         .first()
@@ -611,6 +1079,7 @@ pub fn render_multi_json(mc: &MultiComparison, table: &FrameTable) -> Result<Str
         "  \"global_fdr_diagnostics\": {},",
         format_fdr_diag_json(&mc.global_fdr_diag)
     );
+    let _ = writeln!(out, "  \"gate\": {},", format_gate_json(&gate));
     let warn_need: usize = mc.warnings.iter().map(|w| json_len(w) + 2).sum();
     over_budget_limit(out.len() + warn_need, max)?;
     let warnings: Vec<String> = mc.warnings.iter().map(|w| json_str(w)).collect();
