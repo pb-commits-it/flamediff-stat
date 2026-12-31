@@ -1,7 +1,7 @@
 //! Argument parsing and subcommand dispatch. Exit codes: 0 ok / no regression, 1 regression,
 //! 2 usage or input error.
 
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -13,7 +13,7 @@ use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
 use flamediff_stat::stats::{Fdr, Rng};
 use flamediff_stat::{
     CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
-    compare, fold, parse_profile, report, svg,
+    compare, fold, parse_profile_reader, report, svg,
 };
 
 #[derive(Parser, Debug)]
@@ -269,6 +269,9 @@ struct InputArgs {
     /// Maximum bytes read from one input.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_input_bytes)]
     max_input_bytes: u64,
+    /// Maximum bytes in a single text line (or pprof string_table entry).
+    #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_line_bytes)]
+    max_line_bytes: usize,
     /// Maximum bytes read across all inputs.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::default().max_total_input_bytes)]
     max_total_input_bytes: u64,
@@ -306,6 +309,7 @@ impl InputArgs {
     fn parse_options(&self) -> ParseOptions {
         let limits = Limits {
             max_input_bytes: self.max_input_bytes,
+            max_line_bytes: self.max_line_bytes,
             max_total_input_bytes: self.max_total_input_bytes,
             max_stack_depth: self.max_stack_depth,
             max_unique_frames: self.max_unique_frames,
@@ -338,6 +342,39 @@ impl InputArgs {
     }
 }
 
+struct TotalBudgetReader<R> {
+    inner: R,
+    file_read: u64,
+    max_input: u64,
+    remaining_total: u64,
+    total_exceeded: bool,
+}
+
+impl<R: Read> Read for TotalBudgetReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.total_exceeded {
+            return Err(std::io::Error::other("total input byte limit exceeded"));
+        }
+        let cap = self.max_input.min(self.remaining_total);
+        let allow_u64 = cap.saturating_add(1).saturating_sub(self.file_read);
+        if allow_u64 == 0 {
+            if self.file_read > self.max_input {
+                return Ok(0);
+            }
+            self.total_exceeded = true;
+            return Err(std::io::Error::other("total input byte limit exceeded"));
+        }
+        let allow = buf.len().min(allow_u64.min(usize::MAX as u64) as usize);
+        let n = self.inner.read(&mut buf[..allow])?;
+        self.file_read = self.file_read.saturating_add(n as u64);
+        if self.file_read > self.remaining_total && self.file_read <= self.max_input {
+            self.total_exceeded = true;
+            return Err(std::io::Error::other("total input byte limit exceeded"));
+        }
+        Ok(n)
+    }
+}
+
 /// Reads inputs while enforcing per-file and total byte limits.
 struct Loader {
     opts: ParseOptions,
@@ -361,32 +398,34 @@ impl Loader {
 
     fn load(&mut self, path: &PathBuf) -> Result<Profile, Error> {
         let name = path.display().to_string();
-        let io = |error| Error::Io {
+        let file = std::fs::File::open(path).map_err(|error| Error::Io {
             source_name: name.clone(),
             error,
+        })?;
+        let remaining_total = self
+            .opts
+            .limits
+            .max_total_input_bytes
+            .saturating_sub(self.total_read);
+        let mut budget = TotalBudgetReader {
+            inner: file,
+            file_read: 0,
+            max_input: self.opts.limits.max_input_bytes,
+            remaining_total,
+            total_exceeded: false,
         };
-        let file = std::fs::File::open(path).map_err(io)?;
-        let cap = self.opts.limits.max_input_bytes;
-        let mut bytes = Vec::new();
-        file.take(cap.saturating_add(1))
-            .read_to_end(&mut bytes)
-            .map_err(io)?;
-        if bytes.len() as u64 > cap {
-            return Err(Error::Limit {
-                source_name: name,
-                what: "input bytes (--max-input-bytes)",
-                limit: cap,
-            });
-        }
-        self.total_read += bytes.len() as u64;
-        if self.total_read > self.opts.limits.max_total_input_bytes {
+        let reader = BufReader::with_capacity(64 * 1024, &mut budget);
+        let res = parse_profile_reader(&name, reader, self.format, &self.opts, &mut self.table);
+        if budget.total_exceeded {
             return Err(Error::Limit {
                 source_name: name,
                 what: "total input bytes (--max-total-input-bytes)",
                 limit: self.opts.limits.max_total_input_bytes,
             });
         }
-        parse_profile(&name, &bytes, self.format, &self.opts, &mut self.table)
+        let profile = res?;
+        self.total_read = self.total_read.saturating_add(budget.file_read);
+        Ok(profile)
     }
 }
 

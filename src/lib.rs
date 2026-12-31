@@ -22,7 +22,7 @@ pub mod tree;
 pub use compare::{CompareOptions, Comparison, Metric, Verdict, compare};
 pub use error::Error;
 pub use limits::Limits;
-pub use profile::{Format, FrameId, FrameTable, Profile, ProfileMeta};
+pub use profile::{Fnv1a64, Format, FrameId, FrameTable, Profile, ProfileMeta};
 
 /// Options for [`parse_profile`].
 #[derive(Clone, Debug, Default)]
@@ -57,6 +57,38 @@ pub fn parse_profile(
         Format::Collapsed => parse::collapsed::parse(source, bytes, opts, table),
         Format::PerfScript => parse::perf::parse(source, bytes, opts, table),
         Format::Pprof => parse::pprof::parse(source, bytes, opts, table),
+    }
+}
+
+/// Parse one profile from a buffered stream. `format = None` auto-detects from up to the first
+/// 64 KiB of the stream.
+///
+/// Memory bounds per format:
+/// - `collapsed` and `perf script`: `O(max_line_bytes + profile)` (no whole-file buffer).
+/// - gzipped `pprof`: `O(max_decompressed_bytes + profile)` (compressed bytes stream directly into
+///   `MultiGzDecoder` without a duplicate copy).
+/// - raw `pprof`: `O(max_input_bytes + profile)`.
+pub fn parse_profile_reader<R: std::io::BufRead>(
+    source: &str,
+    reader: R,
+    format: Option<Format>,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    match format {
+        Some(Format::Collapsed) => parse::collapsed::parse_reader(source, reader, opts, table),
+        Some(Format::PerfScript) => parse::perf::parse_reader(source, reader, opts, table),
+        Some(Format::Pprof) => parse::pprof::parse_reader(source, reader, opts, table),
+        None => {
+            let peek = parse::PeekReader::new(source, reader, opts.limits.max_input_bytes)?;
+            let detected = peek.detect();
+            let replay = peek.into_buf_reader();
+            match detected {
+                Format::Collapsed => parse::collapsed::parse_reader(source, replay, opts, table),
+                Format::PerfScript => parse::perf::parse_reader(source, replay, opts, table),
+                Format::Pprof => parse::pprof::parse_reader(source, replay, opts, table),
+            }
+        }
     }
 }
 

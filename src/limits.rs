@@ -6,6 +6,8 @@
 pub struct Limits {
     /// Bytes read from one input file.
     pub max_input_bytes: u64,
+    /// Bytes in a single text line (or pprof `string_table` entry).
+    pub max_line_bytes: usize,
     /// Bytes read across all inputs of one invocation.
     pub max_total_input_bytes: u64,
     /// Bytes produced by decompressing one gzip input.
@@ -32,6 +34,7 @@ impl Default for Limits {
     fn default() -> Self {
         Limits {
             max_input_bytes: 1 << 30,
+            max_line_bytes: 1 << 30,
             max_total_input_bytes: 8 << 30,
             max_decompressed_bytes: 256 << 20,
             max_stack_depth: 65_536,

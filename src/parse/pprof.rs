@@ -18,9 +18,10 @@
 //! [`crate::Limits::max_decompressed_bytes`].
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Cursor, Read};
 
 use crate::error::Error;
+use crate::parse::HashingTakeReader;
 use crate::profile::{FrameId, FrameTable, Profile, UNKNOWN_FRAME};
 use crate::{Format, ParseOptions};
 
@@ -47,19 +48,84 @@ pub(crate) fn is_gzip(bytes: &[u8]) -> bool {
     bytes.len() >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b
 }
 
-fn gunzip(source: &str, bytes: &[u8], cap: u64) -> Result<Vec<u8>, Error> {
-    let mut out = Vec::new();
-    let mut dec = flate2::read::MultiGzDecoder::new(bytes).take(cap.saturating_add(1));
-    dec.read_to_end(&mut out)
-        .map_err(|e| Error::parse(source, None, format!("gzip: {e}")))?;
-    if out.len() as u64 > cap {
+fn read_payload_and_hash<R: Read>(
+    source: &str,
+    mut reader: R,
+    max_input_bytes: u64,
+    max_decompressed_bytes: u64,
+) -> Result<(Vec<u8>, u64), Error> {
+    let mut head = [0u8; 2];
+    let mut head_len = 0usize;
+    while head_len < 2 {
+        match reader.read(&mut head[head_len..]) {
+            Ok(0) => break,
+            Ok(n) => head_len += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => {
+                return Err(Error::Io {
+                    source_name: source.to_string(),
+                    error,
+                });
+            }
+        }
+    }
+    if head_len as u64 > max_input_bytes {
         return Err(Error::limit(
             source,
-            "decompressed bytes (--max-decompressed-bytes)",
-            cap,
+            "input bytes (--max-input-bytes)",
+            max_input_bytes,
         ));
     }
-    Ok(out)
+    let chained = Cursor::new(head[..head_len].to_vec()).chain(reader);
+    let mut hashing = HashingTakeReader::new(chained, max_input_bytes);
+    let mut out = Vec::new();
+    if is_gzip(&head[..head_len]) {
+        let cap = max_decompressed_bytes;
+        let res = flate2::read::MultiGzDecoder::new(&mut hashing)
+            .take(cap.saturating_add(1))
+            .read_to_end(&mut out);
+        if hashing.exceeded() {
+            return Err(Error::limit(
+                source,
+                "input bytes (--max-input-bytes)",
+                max_input_bytes,
+            ));
+        }
+        if let Some(error) = hashing.take_io_error() {
+            return Err(Error::Io {
+                source_name: source.to_string(),
+                error,
+            });
+        }
+        res.map_err(|e| Error::parse(source, None, format!("gzip: {e}")))?;
+        if out.len() as u64 > cap {
+            return Err(Error::limit(
+                source,
+                "decompressed bytes (--max-decompressed-bytes)",
+                cap,
+            ));
+        }
+    } else {
+        let res = hashing.read_to_end(&mut out);
+        if hashing.exceeded() {
+            return Err(Error::limit(
+                source,
+                "input bytes (--max-input-bytes)",
+                max_input_bytes,
+            ));
+        }
+        if let Some(error) = hashing.take_io_error() {
+            return Err(Error::Io {
+                source_name: source.to_string(),
+                error,
+            });
+        }
+        res.map_err(|error| Error::Io {
+            source_name: source.to_string(),
+            error,
+        })?;
+    }
+    Ok((out, hashing.finish()))
 }
 
 struct Reader<'a> {
@@ -211,13 +277,39 @@ pub(crate) fn parse(
     opts: &ParseOptions,
     table: &mut FrameTable,
 ) -> Result<Profile, Error> {
-    let owned;
-    let data: &[u8] = if is_gzip(bytes) {
-        owned = gunzip(source, bytes, opts.limits.max_decompressed_bytes)?;
-        &owned
-    } else {
-        bytes
-    };
+    parse_reader(source, Cursor::new(bytes), opts, table)
+}
+
+/// Stream-parse a raw or gzipped pprof protobuf profile from `reader` with bounded memory.
+///
+/// Gzipped streams are decompressed directly through [`flate2::read::MultiGzDecoder`] without
+/// buffering a separate compressed copy; the decoded protobuf payload is bounded by
+/// `max_decompressed_bytes` (gzip) or `max_input_bytes` (raw).
+pub fn parse_reader<R: Read>(
+    source: &str,
+    reader: R,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    let (data, content_hash) = read_payload_and_hash(
+        source,
+        reader,
+        opts.limits.max_input_bytes,
+        opts.limits.max_decompressed_bytes,
+    )?;
+    decode_protobuf(source, &data, content_hash, opts, table)
+}
+
+fn decode_protobuf(
+    source: &str,
+    data: &[u8],
+    content_hash: u64,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
+    if data.is_empty() {
+        return Err(Error::parse(source, None, "profile has no sample_type"));
+    }
     let max_rep = opts.limits.max_stack_depth;
 
     let mut sample_types: Vec<(u64, u64)> = Vec::new();
@@ -348,8 +440,16 @@ pub(crate) fn parse(
                 }
             }
             (6, 2) => {
+                let s = r.bytes()?;
+                if s.len() > opts.limits.max_line_bytes {
+                    return Err(Error::limit(
+                        source,
+                        "string_table entry bytes (--max-line-bytes)",
+                        opts.limits.max_line_bytes as u64,
+                    ));
+                }
                 count(1)?;
-                strings.push(r.bytes()?);
+                strings.push(s);
             }
             (14, _) => default_sample_type = r.int(wt)?,
             (1 | 2 | 4 | 5 | 6, _) => {
@@ -468,7 +568,7 @@ pub(crate) fn parse(
         loc_frames.insert(id, frames);
     }
 
-    let mut profile = Profile::new(source, Format::Pprof, unit_key, bytes);
+    let mut profile = Profile::new_with_hash(source, Format::Pprof, unit_key, content_hash);
     let mut stack: Vec<FrameId> = Vec::new();
     for (n, s) in samples.iter().enumerate() {
         if s.values.len() != sample_types.len() {

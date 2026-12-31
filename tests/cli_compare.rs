@@ -130,18 +130,22 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
         "{err}"
     );
     let src = std::fs::read_to_string(format!("{}/src/cli.rs", manifest_dir())).unwrap();
-    for lib in [
-        "src/limits.rs",
-        "src/parse/pprof.rs",
-        "src/parse/perf.rs",
-        "src/parse/collapsed.rs",
-        "src/compare.rs",
-        "src/report.rs",
-        "src/svg.rs",
-        "src/tree.rs",
-        "src/profile.rs",
-    ] {
-        let text = std::fs::read_to_string(format!("{}/{lib}", manifest_dir())).unwrap();
+    let mut rs_files = Vec::new();
+    let mut dirs = vec![PathBuf::from(manifest_dir()).join("src")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                rs_files.push(path);
+            }
+        }
+    }
+    rs_files.sort();
+    assert!(!rs_files.is_empty());
+    for lib in &rs_files {
+        let text = std::fs::read_to_string(lib).unwrap();
         for (i, _) in text.match_indices("(--max-") {
             let flag: String = text[i + 1..]
                 .chars()
@@ -150,7 +154,8 @@ fn every_limit_named_in_an_error_is_a_cli_option() {
             let field = flag.trim_start_matches("--").replace('-', "_");
             assert!(
                 src.contains(&format!("    {field}: ")),
-                "{lib}: {flag} has no CLI option"
+                "{}: {flag} has no CLI option",
+                lib.display()
             );
         }
     }

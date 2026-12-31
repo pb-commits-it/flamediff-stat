@@ -10,8 +10,11 @@
 //! A line with an empty stack (` 3`, written by py-spy for samples outside Python code) counts as
 //! one `[unknown]` frame.
 
+use std::io::{BufRead, Cursor};
+
 use crate::error::Error;
 use crate::limits::MAX_EXACT_WEIGHT;
+use crate::parse::BoundedLineReader;
 use crate::profile::{FrameTable, Profile, UNKNOWN_FRAME};
 use crate::{Format, ParseOptions};
 
@@ -21,14 +24,34 @@ pub(crate) fn parse(
     opts: &ParseOptions,
     table: &mut FrameTable,
 ) -> Result<Profile, Error> {
+    parse_reader(source, Cursor::new(bytes), opts, table)
+}
+
+pub(crate) fn parse_reader<R: BufRead>(
+    source: &str,
+    reader: R,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
     let unit = opts.unit.clone().unwrap_or_else(|| "samples".to_string());
-    let mut profile = Profile::new(source, Format::Collapsed, unit, bytes);
+    let mut profile = Profile::new_with_hash(source, Format::Collapsed, unit, 0);
     let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
     let mut frames = Vec::new();
-    let escaped = bytes.starts_with(crate::fold::ESCAPE_HEADER.as_bytes());
-    for (idx, raw_line) in bytes.split(|&b| b == b'\n').enumerate() {
-        let line_no = idx as u64 + 1;
-        let raw_line = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
+    let mut escaped = false;
+    let mut line_reader = BoundedLineReader::new(
+        reader,
+        source,
+        opts.limits.max_input_bytes,
+        opts.limits.max_line_bytes,
+    );
+    let mut raw_buf = Vec::new();
+    let mut line_no = 0u64;
+    while line_reader.read_line(&mut raw_buf)? {
+        line_no += 1;
+        if line_no == 1 {
+            escaped = raw_buf.starts_with(crate::fold::ESCAPE_HEADER.as_bytes());
+        }
+        let raw_line = raw_buf.strip_suffix(b"\r").unwrap_or(&raw_buf);
         let line = std::str::from_utf8(raw_line)
             .map_err(|_| Error::parse(source, Some(line_no), "invalid UTF-8"))?;
         let trimmed = line.trim();
@@ -67,6 +90,7 @@ pub(crate) fn parse(
         }
         profile.add(&frames, weight, Some(unknown), Some(line_no))?;
     }
+    profile.meta.content_hash = line_reader.finish_hash();
     Ok(profile)
 }
 

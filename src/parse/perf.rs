@@ -14,8 +14,10 @@
 //! symbol (may contain spaces), optional `(dso)`, optional ` (inlined)` marker.
 
 use std::collections::{HashMap, HashSet};
+use std::io::{BufRead, Cursor};
 
 use crate::error::Error;
+use crate::parse::BoundedLineReader;
 use crate::profile::{FrameId, FrameTable, Profile, UNKNOWN_FRAME};
 use crate::{Format, ParseOptions};
 
@@ -207,34 +209,45 @@ fn is_srcline(trimmed: &str) -> bool {
     }
 }
 
+struct OwnedFrameLine {
+    addr: Option<String>,
+    sym: String,
+    inlined: bool,
+}
+
 pub(crate) fn parse(
     source: &str,
     bytes: &[u8],
     opts: &ParseOptions,
     table: &mut FrameTable,
 ) -> Result<Profile, Error> {
+    parse_reader(source, Cursor::new(bytes), opts, table)
+}
+
+/// Stream-parse `perf script` text line-by-line from `reader` with bounded memory.
+///
+/// UTF-8 and syntax are validated incrementally line-by-line, so inputs with multiple defects report
+/// the earliest defect encountered.
+pub fn parse_reader<R: BufRead>(
+    source: &str,
+    reader: R,
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Profile, Error> {
     let p = &opts.perf;
-    let text = std::str::from_utf8(bytes).map_err(|e| {
-        let line = bytes[..e.valid_up_to()]
-            .iter()
-            .filter(|&&b| b == b'\n')
-            .count() as u64
-            + 1;
-        Error::parse(source, Some(line), "invalid UTF-8")
-    })?;
     let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
 
-    let mut profile = Profile::new(source, Format::PerfScript, String::new(), bytes);
+    let mut profile = Profile::new_with_hash(source, Format::PerfScript, String::new(), 0);
     let mut seen_event: Option<String> = None;
     let mut leaf_first: Vec<FrameId> = Vec::new();
     let mut root_first: Vec<FrameId> = Vec::new();
-    let mut group: Vec<FrameLine<'_>> = Vec::new();
+    let mut group: Vec<OwnedFrameLine> = Vec::new();
     let mut in_block = false;
     let mut group_physical = false;
     let mut keep_block = false;
     let mut block_line = 0u64;
     let mut block_weight = 0.0;
-    let mut block_comm = "";
+    let mut block_comm = String::new();
 
     let finish = |profile: &mut Profile,
                   leaf_first: &mut Vec<FrameId>,
@@ -260,7 +273,7 @@ pub(crate) fn parse(
 
     let mut inline_only: HashSet<FrameId> = HashSet::new();
     let mut physical: HashSet<FrameId> = HashSet::new();
-    let mut flush_group = |group: &mut Vec<FrameLine<'_>>,
+    let mut flush_group = |group: &mut Vec<OwnedFrameLine>,
                            leaf_first: &mut Vec<FrameId>,
                            table: &mut FrameTable|
      -> Result<(), Error> {
@@ -280,17 +293,17 @@ pub(crate) fn parse(
         };
         if p.keep_inlined {
             for f in group.iter() {
-                push(leaf_first, table, f.sym)?;
+                push(leaf_first, table, &f.sym)?;
             }
         } else {
             match group.iter().find(|f| !f.inlined) {
                 Some(f) => {
-                    push(leaf_first, table, f.sym)?;
+                    push(leaf_first, table, &f.sym)?;
                     physical.extend(leaf_first.last());
                 }
                 None => {
                     // Only inlined lines: the last one is the enclosing function (debuginfo name).
-                    let sym = group.last().map_or(UNKNOWN_FRAME, |f| f.sym);
+                    let sym = group.last().map_or(UNKNOWN_FRAME, |f| f.sym.as_str());
                     push(leaf_first, table, sym)?;
                     inline_only.extend(leaf_first.last());
                 }
@@ -300,9 +313,19 @@ pub(crate) fn parse(
         Ok(())
     };
 
-    for (idx, raw) in text.split('\n').enumerate() {
-        let line_no = idx as u64 + 1;
-        let line = raw.strip_suffix('\r').unwrap_or(raw);
+    let mut line_reader = BoundedLineReader::new(
+        reader,
+        source,
+        opts.limits.max_input_bytes,
+        opts.limits.max_line_bytes,
+    );
+    let mut raw_buf = Vec::new();
+    let mut line_no = 0u64;
+    while line_reader.read_line(&mut raw_buf)? {
+        line_no += 1;
+        let raw_line = raw_buf.strip_suffix(b"\r").unwrap_or(&raw_buf);
+        let line = std::str::from_utf8(raw_line)
+            .map_err(|_| Error::parse(source, Some(line_no), "invalid UTF-8"))?;
         let trimmed = line.trim();
         if trimmed.is_empty() {
             if in_block {
@@ -313,7 +336,7 @@ pub(crate) fn parse(
                         &mut leaf_first,
                         &mut root_first,
                         table,
-                        block_comm,
+                        &block_comm,
                         block_weight,
                         block_line,
                     )?;
@@ -349,7 +372,8 @@ pub(crate) fn parse(
             let has_physical = group_physical;
             let same_entry = match (group.last(), f.addr) {
                 (Some(prev), Some(a)) => {
-                    prev.addr == Some(a) && (f.inlined || (prev.inlined && !has_physical))
+                    prev.addr.as_deref() == Some(a)
+                        && (f.inlined || (prev.inlined && !has_physical))
                 }
                 _ => false,
             };
@@ -365,7 +389,11 @@ pub(crate) fn parse(
                 ));
             }
             group_physical |= !f.inlined;
-            group.push(f);
+            group.push(OwnedFrameLine {
+                addr: f.addr.map(str::to_string),
+                sym: f.sym.to_string(),
+                inlined: f.inlined,
+            });
             continue;
         }
         // Non-indented: a new header (implicitly ends a block that had no blank line).
@@ -377,7 +405,7 @@ pub(crate) fn parse(
                     &mut leaf_first,
                     &mut root_first,
                     table,
-                    block_comm,
+                    &block_comm,
                     block_weight,
                     block_line,
                 )?;
@@ -395,7 +423,8 @@ pub(crate) fn parse(
         let event = h.event.unwrap_or("samples");
         in_block = true;
         block_line = line_no;
-        block_comm = h.comm;
+        block_comm.clear();
+        block_comm.push_str(h.comm);
         if let Some(want) = &p.event {
             if event != want {
                 keep_block = false;
@@ -448,12 +477,13 @@ pub(crate) fn parse(
                 &mut leaf_first,
                 &mut root_first,
                 table,
-                block_comm,
+                &block_comm,
                 block_weight,
                 block_line,
             )?;
         }
     }
+    profile.meta.content_hash = line_reader.finish_hash();
     resolve_inline_names(&mut profile, table, &inline_only, &physical);
     let event = seen_event.or_else(|| p.event.clone()).unwrap_or_default();
     profile.meta.unit = match p.weight {

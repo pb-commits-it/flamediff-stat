@@ -175,6 +175,15 @@ pub struct Profile {
 
 impl Profile {
     pub(crate) fn new(source: &str, format: Format, unit: String, bytes: &[u8]) -> Self {
+        Self::new_with_hash(source, format, unit, fnv1a64(bytes))
+    }
+
+    pub(crate) fn new_with_hash(
+        source: &str,
+        format: Format,
+        unit: String,
+        content_hash: u64,
+    ) -> Self {
         Profile {
             meta: ProfileMeta {
                 source: source.to_string(),
@@ -184,7 +193,7 @@ impl Profile {
                 total_weight: 0.0,
                 unknown_weight: 0.0,
                 skipped_records: 0,
-                content_hash: fnv1a64(bytes),
+                content_hash,
             },
             stacks: HashMap::new(),
         }
@@ -248,12 +257,39 @@ impl Profile {
     }
 }
 
+/// Streaming FNV-1a 64-bit hasher. Stable across platforms and versions.
+#[derive(Clone, Copy, Debug)]
+pub struct Fnv1a64(u64);
+
+impl Fnv1a64 {
+    /// Start a new FNV-1a 64-bit hash.
+    pub fn new() -> Self {
+        Fnv1a64(0xcbf2_9ce4_8422_2325)
+    }
+
+    /// Feed `bytes` into the hash state.
+    pub fn update(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 ^= u64::from(b);
+            self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+
+    /// Finalize and return the 64-bit hash value.
+    pub fn finish(self) -> u64 {
+        self.0
+    }
+}
+
+impl Default for Fnv1a64 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// FNV-1a, 64-bit. Stable across platforms and versions; used for content and path hashing.
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
+    let mut h = Fnv1a64::new();
+    h.update(bytes);
+    h.finish()
 }
