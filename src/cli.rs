@@ -1,15 +1,19 @@
 //! Argument parsing and subcommand dispatch. Exit codes: 0 ok / no regression, 1 regression,
 //! 2 usage or input error.
 
+use std::collections::BTreeMap;
 use std::io::{BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+use flamediff_stat::multi::{
+    AttributionTree, MetricChannel, MultiCompareOptions, compare_multi, infer_metric_kind,
+};
 use flamediff_stat::normalize::NormalizeOptions;
-use flamediff_stat::parse::perf::{PerfOptions, PerfWeight};
-use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
+use flamediff_stat::parse::perf::{self, PerfOptions, PerfWeight};
+use flamediff_stat::parse::pprof::{self, PprofOptions, SampleTypeSelect};
 use flamediff_stat::stats::{CiMethod, Fdr, Rng};
 use flamediff_stat::{
     CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
@@ -34,6 +38,10 @@ struct Cli {
 enum Cmd {
     /// Compare baseline runs with candidate runs and report paths that changed beyond noise.
     Compare(CompareArgs),
+    /// Multi-metric comparison across CPU, allocation, off-CPU switch, or custom channels.
+    /// Recommendation: pass `--fdr by` for multi-metric CI gating because cross-metric tradeoffs
+    /// can violate BH's positive-dependence (PRDS) assumption.
+    Multi(MultiArgs),
     /// A/A self-check: split one set of runs in half many times; every flagged path is a false positive.
     Aa(AaArgs),
     /// Parse and normalize profiles, print their sum as canonical folded stacks.
@@ -56,6 +64,9 @@ struct CompareArgs {
     /// Also list caller paths that changed only because an origin below them did.
     #[arg(long)]
     all: bool,
+    /// Print the self-vs-callee call-path attribution table after the summary.
+    #[arg(long)]
+    attribution: bool,
     /// Write the JSON report here (`-` for stdout, which replaces the table).
     #[arg(long, value_name = "PATH")]
     json: Option<PathBuf>,
@@ -65,6 +76,47 @@ struct CompareArgs {
     /// SVG colours: light, dark, or auto (follows the viewer's colour scheme).
     #[arg(long, value_enum, default_value = "auto")]
     theme: ThemeArg,
+    #[command(flatten)]
+    input: InputArgs,
+}
+
+#[derive(Args, Debug)]
+struct MultiArgs {
+    /// Baseline multi-metric profiles (pprof with multiple sample types or perf with multiple events).
+    #[arg(short, long, num_args = 1.., value_name = "FILE")]
+    baseline: Vec<PathBuf>,
+    /// Candidate multi-metric profiles (pprof or perf).
+    #[arg(short, long, num_args = 1.., value_name = "FILE")]
+    candidate: Vec<PathBuf>,
+    /// Comma-separated pprof sample types (by name or index) to extract from `-b`/`-c`.
+    #[arg(long, value_name = "CSV")]
+    pprof_sample_types: Option<String>,
+    /// Comma-separated perf event names to extract from `-b`/`-c`.
+    #[arg(long, value_name = "CSV")]
+    perf_events: Option<String>,
+    /// Extract every sample type (pprof) or event (perf) present in `-b`/`-c`.
+    #[arg(long)]
+    all_metrics: bool,
+    /// Per-channel baseline input (`NAME=PATH`), repeatable across channels and runs.
+    #[arg(long = "baseline-channel", value_name = "NAME=PATH")]
+    baseline_channel: Vec<String>,
+    /// Per-channel candidate input (`NAME=PATH`), repeatable across channels and runs.
+    #[arg(long = "candidate-channel", value_name = "NAME=PATH")]
+    candidate_channel: Vec<String>,
+    /// Disable global FDR pooling across channels (use independent per-channel FDR instead).
+    #[arg(long)]
+    no_global_fdr: bool,
+    #[command(flatten)]
+    stats: StatsArgs,
+    /// Rows per section in the terminal table.
+    #[arg(long, default_value_t = 25, value_name = "N")]
+    top: usize,
+    /// Also list caller paths that changed only because an origin below them did.
+    #[arg(long)]
+    all: bool,
+    /// Write the schema-2 multi-metric JSON report here (`-` for stdout).
+    #[arg(long, value_name = "PATH")]
+    json: Option<PathBuf>,
     #[command(flatten)]
     input: InputArgs,
 }
@@ -444,6 +496,99 @@ impl Loader {
         self.total_read = self.total_read.saturating_add(budget.file_read);
         Ok(profile)
     }
+
+    fn load_multi_file(
+        &mut self,
+        path: &PathBuf,
+        pprof_types: Option<&[SampleTypeSelect]>,
+        perf_events: Option<&[String]>,
+    ) -> Result<Vec<(String, Profile)>, Error> {
+        let name = path.display().to_string();
+        let file = std::fs::File::open(path).map_err(|error| Error::Io {
+            source_name: name.clone(),
+            error,
+        })?;
+        let remaining_total = self
+            .opts
+            .limits
+            .max_total_input_bytes
+            .saturating_sub(self.total_read);
+        let mut budget = TotalBudgetReader {
+            inner: file,
+            file_read: 0,
+            max_input: self.opts.limits.max_input_bytes,
+            remaining_total,
+            total_exceeded: false,
+        };
+
+        // Determine format: explicit flag/selection or peek first 64 KiB.
+        let res = if let Some(select) = pprof_types {
+            let reader = BufReader::with_capacity(64 * 1024, &mut budget);
+            pprof::parse_multi_reader(&name, reader, select, &self.opts, &mut self.table)
+        } else if let Some(events) = perf_events {
+            let reader = BufReader::with_capacity(64 * 1024, &mut budget);
+            perf::parse_multi_reader(&name, reader, events, &self.opts, &mut self.table)
+        } else {
+            let mut peeked = Vec::new();
+            let target = (64 * 1024usize).min(
+                self.opts
+                    .limits
+                    .max_input_bytes
+                    .saturating_add(1)
+                    .min(usize::MAX as u64) as usize,
+            );
+            let mut tmp = [0u8; 8 * 1024];
+            let mut peek_err = None;
+            while peeked.len() < target {
+                let want = (target - peeked.len()).min(tmp.len());
+                match budget.read(&mut tmp[..want]) {
+                    Ok(0) => break,
+                    Ok(n) => peeked.extend_from_slice(&tmp[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(error) => {
+                        peek_err = Some(Error::Io {
+                            source_name: name.clone(),
+                            error,
+                        });
+                        break;
+                    }
+                }
+            }
+            if let Some(err) = peek_err {
+                Err(err)
+            } else {
+                let fmt = self
+                    .format
+                    .unwrap_or_else(|| flamediff_stat::detect_format(&peeked));
+                let replay = BufReader::with_capacity(
+                    64 * 1024,
+                    std::io::Cursor::new(peeked).chain(&mut budget),
+                );
+                match fmt {
+                    Format::Pprof => {
+                        pprof::parse_multi_reader(&name, replay, &[], &self.opts, &mut self.table)
+                    }
+                    Format::PerfScript => {
+                        perf::parse_multi_reader(&name, replay, &[], &self.opts, &mut self.table)
+                    }
+                    Format::Collapsed => Err(Error::Input(format!(
+                        "{name}: collapsed files contain a single metric; use --baseline-channel NAME=PATH / --candidate-channel NAME=PATH"
+                    ))),
+                }
+            }
+        };
+
+        if budget.total_exceeded {
+            return Err(Error::Limit {
+                source_name: name,
+                what: "total input bytes (--max-total-input-bytes)",
+                limit: self.opts.limits.max_total_input_bytes,
+            });
+        }
+        let profiles = res?;
+        self.total_read = self.total_read.saturating_add(budget.file_read);
+        Ok(profiles)
+    }
 }
 
 fn cmd_fold(args: &FoldArgs) -> Result<ExitCode, Error> {
@@ -498,11 +643,176 @@ fn cmd_compare(args: &CompareArgs) -> Result<ExitCode, Error> {
         write_out(p, &svg::render_svg(&cmp, &loader.table, theme)?)?;
     }
     if !json_stdout {
-        let _ = std::io::stdout()
-            .lock()
-            .write_all(report::render_table(&cmp, &loader.table, args.top, args.all).as_bytes());
+        let mut table_out = report::render_table(&cmp, &loader.table, args.top, args.all);
+        if args.attribution {
+            let attr = AttributionTree::from_comparison(&cmp);
+            table_out.push_str(&report::render_attribution_table(
+                &cmp,
+                &attr,
+                &loader.table,
+                args.top,
+            ));
+        }
+        let _ = std::io::stdout().lock().write_all(table_out.as_bytes());
     }
     Ok(if cmp.regressions() > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
+fn parse_channel_spec(spec: &str) -> Result<(String, PathBuf), Error> {
+    let Some((name, path)) = spec.split_once('=') else {
+        return Err(Error::Input(format!(
+            "invalid channel spec {:?}; expected NAME=PATH",
+            report::sanitize(spec)
+        )));
+    };
+    let name = name.trim();
+    if name.is_empty() || path.is_empty() {
+        return Err(Error::Input(format!(
+            "invalid channel spec {:?}; both NAME and PATH must be non-empty",
+            report::sanitize(spec)
+        )));
+    }
+    Ok((name.to_string(), PathBuf::from(path)))
+}
+
+fn cmd_multi(args: &MultiArgs) -> Result<ExitCode, Error> {
+    let use_files = !args.baseline.is_empty() || !args.candidate.is_empty();
+    let use_channels = !args.baseline_channel.is_empty() || !args.candidate_channel.is_empty();
+    if use_files && use_channels {
+        return Err(Error::Input(
+            "use either -b/-c with multi-metric files OR --baseline-channel/--candidate-channel, not both"
+                .into(),
+        ));
+    }
+    if !use_files && !use_channels {
+        return Err(Error::Input(
+            "provide either -b/-c multi-metric files or --baseline-channel/--candidate-channel"
+                .into(),
+        ));
+    }
+    if args.pprof_sample_types.is_some() && args.perf_events.is_some() {
+        return Err(Error::Input(
+            "cannot combine --pprof-sample-types with --perf-events".into(),
+        ));
+    }
+
+    let mut loader = Loader::new(&args.input);
+    let mut base_by_chan: BTreeMap<String, Vec<Profile>> = BTreeMap::new();
+    let mut cand_by_chan: BTreeMap<String, Vec<Profile>> = BTreeMap::new();
+
+    if use_files {
+        if args.baseline.is_empty() || args.candidate.is_empty() {
+            return Err(Error::Input(
+                "both --baseline and --candidate are required".into(),
+            ));
+        }
+        let pprof_sel: Option<Vec<SampleTypeSelect>> = if let Some(csv) = &args.pprof_sample_types {
+            let mut v = Vec::new();
+            for tok in csv.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                match tok.parse::<usize>() {
+                    Ok(i) => v.push(SampleTypeSelect::Index(i)),
+                    Err(_) => v.push(SampleTypeSelect::Name(tok.to_string())),
+                }
+            }
+            if v.is_empty() {
+                return Err(Error::Input(
+                    "--pprof-sample-types must list at least one sample type".into(),
+                ));
+            }
+            Some(v)
+        } else {
+            None
+        };
+        let perf_sel: Option<Vec<String>> = if let Some(csv) = &args.perf_events {
+            let v: Vec<String> = csv
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            if v.is_empty() {
+                return Err(Error::Input(
+                    "--perf-events must list at least one event".into(),
+                ));
+            }
+            Some(v)
+        } else {
+            None
+        };
+        if pprof_sel.is_none() && perf_sel.is_none() && !args.all_metrics {
+            return Err(Error::Input(
+                "with -b/-c specify --pprof-sample-types, --perf-events, or --all-metrics".into(),
+            ));
+        }
+        for f in &args.baseline {
+            for (label, prof) in
+                loader.load_multi_file(f, pprof_sel.as_deref(), perf_sel.as_deref())?
+            {
+                base_by_chan.entry(label).or_default().push(prof);
+            }
+        }
+        for f in &args.candidate {
+            for (label, prof) in
+                loader.load_multi_file(f, pprof_sel.as_deref(), perf_sel.as_deref())?
+            {
+                cand_by_chan.entry(label).or_default().push(prof);
+            }
+        }
+    } else {
+        for spec in &args.baseline_channel {
+            let (name, path) = parse_channel_spec(spec)?;
+            let prof = loader.load(&path)?;
+            base_by_chan.entry(name).or_default().push(prof);
+        }
+        for spec in &args.candidate_channel {
+            let (name, path) = parse_channel_spec(spec)?;
+            let prof = loader.load(&path)?;
+            cand_by_chan.entry(name).or_default().push(prof);
+        }
+    }
+
+    let mut channels = Vec::new();
+    let base_keys: Vec<String> = base_by_chan.keys().cloned().collect();
+    let cand_keys: Vec<String> = cand_by_chan.keys().cloned().collect();
+    if base_keys != cand_keys {
+        return Err(Error::Input(format!(
+            "baseline channels ({}) do not match candidate channels ({})",
+            base_keys.join(", "),
+            cand_keys.join(", ")
+        )));
+    }
+    for name in base_keys {
+        let b = base_by_chan.remove(&name).unwrap_or_default();
+        let c = cand_by_chan.remove(&name).unwrap_or_default();
+        let unit = b.first().map_or("", |p| p.meta.unit.as_str());
+        let kind = infer_metric_kind(&name, unit);
+        channels.push(MetricChannel {
+            name,
+            kind,
+            baseline: b,
+            candidate: c,
+        });
+    }
+
+    let opts = MultiCompareOptions {
+        compare: args.stats.options(&loader.opts.limits),
+        global_fdr: !args.no_global_fdr,
+    };
+    let mc = compare_multi(&channels, &opts)?;
+    let json_stdout = args.json.as_ref().is_some_and(|p| p.as_os_str() == "-");
+    if let Some(p) = &args.json {
+        write_out(p, &report::render_multi_json(&mc, &loader.table)?)?;
+    }
+    if !json_stdout {
+        let _ = std::io::stdout().lock().write_all(
+            report::render_multi_table(&mc, &loader.table, args.top, args.all).as_bytes(),
+        );
+    }
+    Ok(if mc.any_regression() {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
@@ -572,6 +882,7 @@ pub fn run() -> ExitCode {
     let cli = Cli::parse();
     let result = match &cli.cmd {
         Cmd::Compare(a) => cmd_compare(a),
+        Cmd::Multi(a) => cmd_multi(a),
         Cmd::Aa(a) => cmd_aa(a),
         Cmd::Fold(a) => cmd_fold(a),
     };

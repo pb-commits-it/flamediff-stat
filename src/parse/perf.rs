@@ -13,7 +13,7 @@
 //! time field); the period is the integer token right before it. Frame line: optional hex address,
 //! symbol (may contain spaces), optional `(dso)`, optional ` (inlined)` marker.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, Cursor};
 
 use crate::error::Error;
@@ -494,6 +494,320 @@ pub fn parse_reader<R: BufRead>(
         return Err(Error::parse(source, None, "no perf samples found"));
     }
     Ok(profile)
+}
+
+/// Stream-parse multiple `perf script` events in a single bounded-memory pass.
+///
+/// When `events` is empty, every event discovered in the stream is extracted in deterministic
+/// sorted order. Note: `sched:sched_switch` samples count context-switch events (off-CPU switch
+/// events), not off-CPU wall duration.
+pub fn parse_multi_reader<R: BufRead>(
+    source: &str,
+    reader: R,
+    events: &[String],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Vec<(String, Profile)>, Error> {
+    let p = &opts.perf;
+    let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
+    let filter: Option<HashSet<&str>> = if events.is_empty() {
+        None
+    } else {
+        Some(events.iter().map(String::as_str).collect())
+    };
+
+    struct EventAcc {
+        profile: Profile,
+        inline_only: HashSet<FrameId>,
+        physical: HashSet<FrameId>,
+    }
+
+    let mut accs: BTreeMap<String, EventAcc> = BTreeMap::new();
+    let mut skipped_global = 0u64;
+    let mut leaf_first: Vec<FrameId> = Vec::new();
+    let mut root_first: Vec<FrameId> = Vec::new();
+    let mut group: Vec<OwnedFrameLine> = Vec::new();
+    let mut in_block = false;
+    let mut group_physical = false;
+    let mut keep_block = false;
+    let mut block_line = 0u64;
+    let mut block_weight = 0.0;
+    let mut block_comm = String::new();
+    let mut block_event = String::new();
+
+    let flush_group = |group: &mut Vec<OwnedFrameLine>,
+                       leaf_first: &mut Vec<FrameId>,
+                       table: &mut FrameTable,
+                       inline_only: &mut HashSet<FrameId>,
+                       physical: &mut HashSet<FrameId>|
+     -> Result<(), Error> {
+        if group.is_empty() {
+            return Ok(());
+        }
+        let push = |leaf_first: &mut Vec<FrameId>, table: &mut FrameTable, sym: &str| {
+            if leaf_first.len() >= opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
+            }
+            leaf_first.push(table.intern_raw(source, sym)?);
+            Ok(())
+        };
+        if p.keep_inlined {
+            for f in group.iter() {
+                push(leaf_first, table, &f.sym)?;
+            }
+        } else {
+            match group.iter().find(|f| !f.inlined) {
+                Some(f) => {
+                    push(leaf_first, table, &f.sym)?;
+                    physical.extend(leaf_first.last());
+                }
+                None => {
+                    let sym = group.last().map_or(UNKNOWN_FRAME, |f| f.sym.as_str());
+                    push(leaf_first, table, sym)?;
+                    inline_only.extend(leaf_first.last());
+                }
+            }
+        }
+        group.clear();
+        Ok(())
+    };
+
+    let finish_block = |accs: &mut BTreeMap<String, EventAcc>,
+                        group: &mut Vec<OwnedFrameLine>,
+                        leaf_first: &mut Vec<FrameId>,
+                        root_first: &mut Vec<FrameId>,
+                        table: &mut FrameTable,
+                        event_name: &str,
+                        comm: &str,
+                        weight: f64,
+                        line: u64|
+     -> Result<(), Error> {
+        let acc = accs.entry(event_name.to_string()).or_insert_with(|| {
+            let unit = match p.weight {
+                PerfWeight::Samples => format!("perf {event_name} samples"),
+                PerfWeight::Period => format!("perf {event_name} period"),
+            };
+            EventAcc {
+                profile: Profile::new_with_hash(source, Format::PerfScript, unit, 0),
+                inline_only: HashSet::new(),
+                physical: HashSet::new(),
+            }
+        });
+        flush_group(
+            group,
+            leaf_first,
+            table,
+            &mut acc.inline_only,
+            &mut acc.physical,
+        )?;
+        root_first.clear();
+        if p.comm_root {
+            let c = if comm.is_empty() { UNKNOWN_FRAME } else { comm };
+            root_first.push(table.intern_raw(source, c)?);
+        }
+        root_first.extend(leaf_first.iter().rev());
+        if root_first.is_empty() {
+            root_first.push(unknown);
+        }
+        acc.profile
+            .add(root_first, weight, Some(unknown), Some(line))?;
+        leaf_first.clear();
+        Ok(())
+    };
+
+    let mut line_reader = BoundedLineReader::new(
+        reader,
+        source,
+        opts.limits.max_input_bytes,
+        opts.limits.max_line_bytes,
+    );
+    let mut raw_buf = Vec::new();
+    let mut line_no = 0u64;
+    while line_reader.read_line(&mut raw_buf)? {
+        line_no += 1;
+        let raw_line = raw_buf.strip_suffix(b"\r").unwrap_or(&raw_buf);
+        let line = std::str::from_utf8(raw_line)
+            .map_err(|_| Error::parse(source, Some(line_no), "invalid UTF-8"))?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if in_block {
+                if keep_block {
+                    finish_block(
+                        &mut accs,
+                        &mut group,
+                        &mut leaf_first,
+                        &mut root_first,
+                        table,
+                        &block_event,
+                        &block_comm,
+                        block_weight,
+                        block_line,
+                    )?;
+                }
+                group.clear();
+                leaf_first.clear();
+                in_block = false;
+            }
+            continue;
+        }
+        let indented = line.starts_with([' ', '\t']);
+        if indented {
+            if !in_block {
+                return Err(Error::parse(
+                    source,
+                    Some(line_no),
+                    "frame line outside of a sample block",
+                ));
+            }
+            if !keep_block {
+                continue;
+            }
+            let f = parse_frame(line);
+            if f.addr.is_none() && !f.inlined && is_srcline(trimmed) && !group.is_empty() {
+                continue;
+            }
+            if group.is_empty() {
+                group_physical = false;
+            }
+            let has_physical = group_physical;
+            let same_entry = match (group.last(), f.addr) {
+                (Some(prev), Some(a)) => {
+                    prev.addr.as_deref() == Some(a)
+                        && (f.inlined || (prev.inlined && !has_physical))
+                }
+                _ => false,
+            };
+            if !same_entry {
+                let acc = accs.entry(block_event.clone()).or_insert_with(|| {
+                    let unit = match p.weight {
+                        PerfWeight::Samples => format!("perf {block_event} samples"),
+                        PerfWeight::Period => format!("perf {block_event} period"),
+                    };
+                    EventAcc {
+                        profile: Profile::new_with_hash(source, Format::PerfScript, unit, 0),
+                        inline_only: HashSet::new(),
+                        physical: HashSet::new(),
+                    }
+                });
+                flush_group(
+                    &mut group,
+                    &mut leaf_first,
+                    table,
+                    &mut acc.inline_only,
+                    &mut acc.physical,
+                )?;
+                group_physical = false;
+            }
+            if group.len() + leaf_first.len() >= opts.limits.max_stack_depth {
+                return Err(Error::limit(
+                    source,
+                    "stack depth (--max-stack-depth)",
+                    opts.limits.max_stack_depth as u64,
+                ));
+            }
+            group_physical |= !f.inlined;
+            group.push(OwnedFrameLine {
+                addr: f.addr.map(str::to_string),
+                sym: f.sym.to_string(),
+                inlined: f.inlined,
+            });
+            continue;
+        }
+        if in_block {
+            if keep_block {
+                finish_block(
+                    &mut accs,
+                    &mut group,
+                    &mut leaf_first,
+                    &mut root_first,
+                    table,
+                    &block_event,
+                    &block_comm,
+                    block_weight,
+                    block_line,
+                )?;
+            }
+            group.clear();
+            leaf_first.clear();
+            in_block = false;
+        }
+        if trimmed.starts_with('#') || is_side_band(trimmed) {
+            skipped_global += 1;
+            continue;
+        }
+        let h = parse_header(line);
+        let event = h.event.unwrap_or("samples");
+        in_block = true;
+        block_line = line_no;
+        block_comm.clear();
+        block_comm.push_str(h.comm);
+        block_event.clear();
+        block_event.push_str(event);
+        if let Some(want) = &filter {
+            if !want.contains(event) {
+                keep_block = false;
+                skipped_global += 1;
+                continue;
+            }
+        }
+        keep_block = true;
+        block_weight = match p.weight {
+            PerfWeight::Samples => 1.0,
+            PerfWeight::Period => match h.period {
+                Some(v) if v <= 1 << 53 => v as f64,
+                Some(_) => {
+                    return Err(Error::parse(source, Some(line_no), "period exceeds 2^53"));
+                }
+                None => {
+                    return Err(Error::parse(
+                        source,
+                        Some(line_no),
+                        "sample has no period; record with the period field or use --perf-weight samples",
+                    ));
+                }
+            },
+        };
+    }
+    if in_block && keep_block {
+        finish_block(
+            &mut accs,
+            &mut group,
+            &mut leaf_first,
+            &mut root_first,
+            table,
+            &block_event,
+            &block_comm,
+            block_weight,
+            block_line,
+        )?;
+    }
+    let content_hash = line_reader.finish_hash();
+    if accs.is_empty() {
+        return Err(Error::parse(source, None, "no perf samples found"));
+    }
+    let mut out = Vec::with_capacity(accs.len());
+    for (event_name, mut acc) in accs {
+        acc.profile.meta.content_hash = content_hash;
+        acc.profile.meta.skipped_records = skipped_global;
+        resolve_inline_names(&mut acc.profile, table, &acc.inline_only, &acc.physical);
+        out.push((event_name, acc.profile));
+    }
+    Ok(out)
+}
+
+/// Slice wrapper around [`parse_multi_reader`].
+pub fn parse_multi(
+    source: &str,
+    bytes: &[u8],
+    events: &[String],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Vec<(String, Profile)>, Error> {
+    parse_multi_reader(source, Cursor::new(bytes), events, opts, table)
 }
 
 /// With inline expansion, perf sometimes prints only the inlined chain for an address, whose

@@ -11,6 +11,7 @@ pub mod compare;
 pub mod error;
 pub mod fold;
 pub mod limits;
+pub mod multi;
 pub mod normalize;
 pub mod parse;
 pub mod profile;
@@ -22,6 +23,10 @@ pub mod tree;
 pub use compare::{CompareOptions, Comparison, Metric, Verdict, compare};
 pub use error::Error;
 pub use limits::Limits;
+pub use multi::{
+    AttributionTree, ChannelResult, CrossMetricEntry, CrossMetricPath, MetricChannel, MetricKind,
+    MultiCompareOptions, MultiComparison, PathAttribution, TradeoffKind, compare_multi,
+};
 pub use profile::{Fnv1a64, Format, FrameId, FrameTable, Profile, ProfileMeta};
 
 /// Options for [`parse_profile`].

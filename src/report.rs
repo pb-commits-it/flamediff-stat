@@ -16,6 +16,7 @@ pub fn sanitize(s: &str) -> String {
 use std::fmt::Write as _;
 
 use crate::compare::{Comparison, PathStat, Verdict};
+use crate::multi::{AttributionTree, MultiComparison};
 use crate::profile::FrameTable;
 
 /// Confidence level as a percentage label: `95`, `90`, `99.9`.
@@ -278,8 +279,7 @@ pub fn json_num(v: f64) -> String {
     }
 }
 
-fn over_budget(len: usize, cmp: &Comparison) -> Result<(), crate::Error> {
-    let max = cmp.options.limits.max_output_bytes;
+fn over_budget_limit(len: usize, max: u64) -> Result<(), crate::Error> {
     if len as u64 > max {
         return Err(crate::Error::limit(
             "report",
@@ -288,6 +288,10 @@ fn over_budget(len: usize, cmp: &Comparison) -> Result<(), crate::Error> {
         ));
     }
     Ok(())
+}
+
+fn over_budget(len: usize, cmp: &Comparison) -> Result<(), crate::Error> {
+    over_budget_limit(len, cmp.options.limits.max_output_bytes)
 }
 
 /// Machine-readable report, schema 1. Lists every tested path in tree pre-order. Fails with
@@ -424,5 +428,321 @@ pub fn render_json(cmp: &Comparison, table: &FrameTable) -> Result<String, crate
     }
     out.push_str("\n  ]\n}\n");
     over_budget(out.len(), cmp)?;
+    Ok(out)
+}
+
+/// Terminal attribution table decomposing each flagged origin's inclusive mean change into self
+/// vs callee contributions.
+pub fn render_attribution_table(
+    cmp: &Comparison,
+    attr: &AttributionTree,
+    table: &FrameTable,
+    top: usize,
+) -> String {
+    let mut out = String::new();
+    let origins = attr.origins_ranked();
+    if origins.is_empty() {
+        let _ = writeln!(out, "\nAttribution: no flagged origins.");
+        return out;
+    }
+    let _ = writeln!(
+        out,
+        "\nAttribution (self vs callee mean change in % of baseline total):"
+    );
+    let _ = writeln!(
+        out,
+        "  {:>9} {:>9} {:>9} {:>9}  origin path",
+        "inclusive", "self", "callees", "self%"
+    );
+    for a in origins.iter().take(top) {
+        let self_pct = match a.self_share_of_change {
+            Some(r) => format!("{:.1}%", r * 100.0),
+            None => "-".into(),
+        };
+        let _ = writeln!(
+            out,
+            "  {:>9} {:>9} {:>9} {:>9}  {}",
+            pct(a.inclusive_delta_mean / cmp.scale),
+            pct(a.self_delta_mean / cmp.scale),
+            pct(a.callee_delta_mean / cmp.scale),
+            self_pct,
+            path_label(cmp, a.node, table, 72)
+        );
+    }
+    if origins.len() > top {
+        let _ = writeln!(out, "  … {} more origins", origins.len() - top);
+    }
+    out
+}
+
+/// Terminal report for [`MultiComparison`]: per-channel tables plus cross-metric tradeoffs.
+pub fn render_multi_table(
+    mc: &MultiComparison,
+    table: &FrameTable,
+    top: usize,
+    all: bool,
+) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "flamediff-stat multi: {} channel(s) · global FDR {} · {} total paths tested ({} FDR-significant)",
+        mc.channels.len(),
+        if mc.global_fdr { "on" } else { "off" },
+        mc.global_fdr_diag.tested,
+        mc.global_fdr_diag.fdr_significant
+    );
+    for w in &mc.warnings {
+        let _ = writeln!(out, "warning: {w}");
+    }
+    for ch in &mc.channels {
+        let _ = writeln!(
+            out,
+            "\n=== Channel: {} ({}) ===",
+            sanitize(&ch.name),
+            ch.kind.label()
+        );
+        out.push_str(&render_table(&ch.comparison, table, top, all));
+    }
+    if !mc.cross_metric.is_empty() {
+        let _ = writeln!(out, "\n=== Cross-metric paths ===");
+        for cm in mc.cross_metric.iter().take(top) {
+            let path_s: String = cm
+                .path
+                .iter()
+                .map(|&f| sanitize(table.name(f)))
+                .collect::<Vec<_>>()
+                .join(" › ");
+            let parts: Vec<String> = cm
+                .entries
+                .iter()
+                .map(|e| {
+                    format!(
+                        "{}={} ({}, q={})",
+                        sanitize(&e.channel),
+                        e.verdict.name(),
+                        pct(e.hl_of_total),
+                        pval(e.q)
+                    )
+                })
+                .collect();
+            let _ = writeln!(
+                out,
+                "  {:<26} {}  [{}]",
+                cm.tradeoff.name(),
+                shorten(&path_s, 64),
+                parts.join("; ")
+            );
+        }
+        if mc.cross_metric.len() > top {
+            let _ = writeln!(
+                out,
+                "  … {} more cross-metric paths",
+                mc.cross_metric.len() - top
+            );
+        }
+    }
+    out
+}
+
+/// Format a [`crate::stats::stability::StabilityDiag`] JSON object.
+pub(crate) fn format_stability_json(st: &crate::stats::stability::StabilityDiag) -> String {
+    let inf_run = match st.most_influential_run {
+        Some((g, i)) => format!("{{\"group\": {}, \"index\": {i}}}", json_str(g.name())),
+        None => "null".into(),
+    };
+    format!(
+        "{{\"loo_hl_min\": {}, \"loo_hl_max\": {}, \"loo_sign_stable\": {}, \"loo_max_influence\": {}, \"most_influential_run\": {}, \"outlier_driven\": {}, \"base_bimodality\": {}, \"cand_bimodality\": {}, \"spread_ratio\": {}, \"loo_bounded\": {}}}",
+        json_num(st.loo_hl_min),
+        json_num(st.loo_hl_max),
+        st.loo_sign_stable,
+        json_num(st.loo_max_influence),
+        inf_run,
+        st.outlier_driven,
+        json_num(st.base_bimodality),
+        json_num(st.cand_bimodality),
+        json_num(st.spread_ratio),
+        st.loo_bounded
+    )
+}
+
+/// Format an [`crate::multi::PathAttribution`] JSON object.
+pub(crate) fn format_attribution_json(a: &crate::multi::PathAttribution) -> String {
+    format!(
+        "{{\"self_delta_mean\": {}, \"callee_delta_mean\": {}, \"inclusive_delta_mean\": {}, \"self_share_of_change\": {}}}",
+        json_num(a.self_delta_mean),
+        json_num(a.callee_delta_mean),
+        json_num(a.inclusive_delta_mean),
+        a.self_share_of_change.map_or("null".into(), json_num)
+    )
+}
+
+/// Format [`crate::stats::FdrDiagnostics`] as a JSON object.
+pub(crate) fn format_fdr_diag_json(d: &crate::stats::FdrDiagnostics) -> String {
+    format!(
+        "{{\"tested\": {}, \"fdr_significant\": {}, \"alpha_eff\": {}, \"pi0_estimate\": {}}}",
+        d.tested,
+        d.fdr_significant,
+        json_num(d.alpha_eff),
+        json_num(d.pi0_estimate)
+    )
+}
+
+/// Machine-readable multi-metric report, schema 2 (`"kind": "multi"`). Strictly enforces
+/// `max_output_bytes`.
+pub fn render_multi_json(mc: &MultiComparison, table: &FrameTable) -> Result<String, crate::Error> {
+    let max = mc
+        .channels
+        .first()
+        .map_or(crate::Limits::default().max_output_bytes, |c| {
+            c.comparison.options.limits.max_output_bytes
+        });
+    let mut out = String::new();
+    out.push_str("{\n");
+    let _ = writeln!(out, "  \"schema\": 2,");
+    let _ = writeln!(out, "  \"kind\": \"multi\",");
+    let _ = writeln!(
+        out,
+        "  \"tool\": {{\"name\": \"flamediff-stat\", \"version\": {}}},",
+        json_str(env!("CARGO_PKG_VERSION"))
+    );
+    let _ = writeln!(out, "  \"global_fdr\": {},", mc.global_fdr);
+    let _ = writeln!(
+        out,
+        "  \"global_fdr_diagnostics\": {},",
+        format_fdr_diag_json(&mc.global_fdr_diag)
+    );
+    let warn_need: usize = mc.warnings.iter().map(|w| json_len(w) + 2).sum();
+    over_budget_limit(out.len() + warn_need, max)?;
+    let warnings: Vec<String> = mc.warnings.iter().map(|w| json_str(w)).collect();
+    let _ = writeln!(out, "  \"warnings\": [{}],", warnings.join(", "));
+    out.push_str("  \"channels\": [");
+    for (ci, ch) in mc.channels.iter().enumerate() {
+        if ci > 0 {
+            out.push(',');
+        }
+        let cmp = &ch.comparison;
+        let ch_warn: Vec<String> = cmp.warnings.iter().map(|w| json_str(w)).collect();
+        let origins = cmp
+            .stats
+            .iter()
+            .filter(|s| s.origin && matches!(s.verdict, Verdict::Regression | Verdict::Improvement))
+            .count();
+        let _ = write!(
+            out,
+            "\n    {{\n      \"name\": {},\n      \"kind\": {},\n      \"unit\": {},\n      \"ci_method\": {},\n      \"totals\": {{\"baseline_mean\": {}, \"candidate_mean\": {}, \"pooled_mean\": {}}},\n      \"summary\": {{\"nodes\": {}, \"tested\": {}, \"regressions\": {}, \"improvements\": {}, \"origins\": {}, \"demoted_unstable\": {}}},\n      \"fdr_diagnostics\": {},\n      \"warnings\": [{}],\n      \"paths\": [",
+            json_str(&ch.name),
+            json_str(ch.kind.name()),
+            json_str(&cmp.unit),
+            json_str(cmp.options.ci_method.name()),
+            json_num(cmp.base_total_mean),
+            json_num(cmp.cand_total_mean),
+            json_num(cmp.pooled_total_mean),
+            cmp.tree.len(),
+            cmp.tested,
+            cmp.regressions(),
+            cmp.improvements(),
+            origins,
+            cmp.demoted_unstable,
+            format_fdr_diag_json(&cmp.fdr_diag),
+            ch_warn.join(", ")
+        );
+        over_budget_limit(out.len(), max)?;
+        let mut first_p = true;
+        for node in cmp.tree.preorder() {
+            let s = &cmp.stats[node as usize];
+            if s.verdict == Verdict::Untested {
+                continue;
+            }
+            if !first_p {
+                out.push(',');
+            }
+            first_p = false;
+            let raw = cmp.path_names(node, table);
+            let need: usize = raw.iter().map(|n| json_len(n) + 2).sum();
+            over_budget_limit(out.len() + need, max)?;
+            let mut names = String::with_capacity(need);
+            for (i, n) in raw.iter().enumerate() {
+                if i > 0 {
+                    names.push_str(", ");
+                }
+                json_str_into(&mut names, n);
+            }
+            let rel = if s.base_mean > 0.0 {
+                json_num(s.delta_mean / s.base_mean)
+            } else {
+                "null".into()
+            };
+            let attr = &ch.attribution.nodes[node as usize];
+            let _ = write!(
+                out,
+                "\n        {{\"path\": [{}], \"verdict\": {}, \"origin\": {}, \"base_mean\": {}, \"cand_mean\": {}, \"delta_mean\": {}, \"delta_of_total\": {}, \"relative\": {}, \"ci\": [{}, {}], \"ci_method_effective\": {}, \"bca_acceleration_fallback\": {}, \"hl_shift\": {}, \"p\": {}, \"q\": {}, \"exact\": {}, \"cliffs_delta\": {}, \"demoted_unstable\": {}, \"base_self_mean\": {}, \"cand_self_mean\": {}, \"stability\": {}, \"attribution\": {}}}",
+                names,
+                json_str(s.verdict.name()),
+                s.origin,
+                json_num(s.base_mean),
+                json_num(s.cand_mean),
+                json_num(s.delta_mean),
+                json_num(s.delta_mean / cmp.scale),
+                rel,
+                json_num(s.ci.0),
+                json_num(s.ci.1),
+                json_str(s.ci_method_effective.name()),
+                s.bca_acceleration_fallback,
+                json_num(s.hl),
+                json_num(s.p),
+                json_num(s.q),
+                s.exact,
+                json_num(s.cliffs_delta),
+                s.demoted_unstable,
+                json_num(s.base_self_mean),
+                json_num(s.cand_self_mean),
+                format_stability_json(&s.stability),
+                format_attribution_json(attr)
+            );
+            over_budget_limit(out.len(), max)?;
+        }
+        out.push_str("\n      ]\n    }");
+    }
+    out.push_str("\n  ],\n  \"cross_metric\": [");
+    for (i, cm) in mc.cross_metric.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let need: usize = cm.path.iter().map(|&f| json_len(table.name(f)) + 2).sum();
+        over_budget_limit(out.len() + need, max)?;
+        let mut names = String::with_capacity(need);
+        for (j, &f) in cm.path.iter().enumerate() {
+            if j > 0 {
+                names.push_str(", ");
+            }
+            json_str_into(&mut names, table.name(f));
+        }
+        let entries: Vec<String> = cm
+            .entries
+            .iter()
+            .map(|e| {
+                format!(
+                    "{{\"channel\": {}, \"kind\": {}, \"verdict\": {}, \"origin\": {}, \"hl_of_total\": {}, \"delta_of_total\": {}, \"q\": {}}}",
+                    json_str(&e.channel),
+                    json_str(e.kind.name()),
+                    json_str(e.verdict.name()),
+                    e.origin,
+                    json_num(e.hl_of_total),
+                    json_num(e.delta_of_total),
+                    json_num(e.q)
+                )
+            })
+            .collect();
+        let _ = write!(
+            out,
+            "\n    {{\"path\": [{}], \"tradeoff\": {}, \"entries\": [{}]}}",
+            names,
+            json_str(cm.tradeoff.name()),
+            entries.join(", ")
+        );
+        over_budget_limit(out.len(), max)?;
+    }
+    out.push_str("\n  ]\n}\n");
+    over_budget_limit(out.len(), max)?;
     Ok(out)
 }

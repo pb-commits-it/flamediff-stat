@@ -17,10 +17,11 @@
 //! bytes that are not a gzip member are errors, and output is capped by
 //! [`crate::Limits::max_decompressed_bytes`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 
 use crate::error::Error;
+use crate::limits::Limits;
 use crate::parse::HashingTakeReader;
 use crate::profile::{FrameId, FrameTable, Profile, UNKNOWN_FRAME};
 use crate::{Format, ParseOptions};
@@ -128,14 +129,14 @@ fn read_payload_and_hash<R: Read>(
     Ok((out, hashing.finish()))
 }
 
-struct Reader<'a> {
+struct Reader<'a, 's> {
     buf: &'a [u8],
     pos: usize,
-    source: &'a str,
+    source: &'s str,
 }
 
-impl<'a> Reader<'a> {
-    fn new(buf: &'a [u8], source: &'a str) -> Self {
+impl<'a, 's> Reader<'a, 's> {
+    fn new(buf: &'a [u8], source: &'s str) -> Self {
         Reader {
             buf,
             pos: 0,
@@ -280,6 +281,59 @@ pub(crate) fn parse(
     parse_reader(source, Cursor::new(bytes), opts, table)
 }
 
+/// List `(type, unit)` names of every `sample_type` in a raw or gzipped pprof payload.
+pub fn sample_type_names(
+    source: &str,
+    bytes: &[u8],
+    limits: &Limits,
+) -> Result<Vec<(String, String)>, Error> {
+    let (data, _) = read_payload_and_hash(
+        source,
+        Cursor::new(bytes),
+        limits.max_input_bytes,
+        limits.max_decompressed_bytes,
+    )?;
+    let decoded = decode_raw_profile(source, &data, limits)?;
+    let mut out = Vec::with_capacity(decoded.sample_types.len());
+    for &(ty, unit) in &decoded.sample_types {
+        out.push((
+            decoded.string(source, ty)?.to_string(),
+            decoded.string(source, unit)?.to_string(),
+        ));
+    }
+    Ok(out)
+}
+
+/// Parse multiple sample types from a pprof byte slice in a single bounded protobuf decode.
+/// When `select` is empty, every sample type present in the profile is extracted.
+pub fn parse_multi(
+    source: &str,
+    bytes: &[u8],
+    select: &[SampleTypeSelect],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Vec<(String, Profile)>, Error> {
+    parse_multi_reader(source, Cursor::new(bytes), select, opts, table)
+}
+
+/// Stream-parse multiple sample types from a pprof reader in a single bounded protobuf decode.
+/// When `select` is empty, every sample type present in the profile is extracted.
+pub fn parse_multi_reader<R: Read>(
+    source: &str,
+    reader: R,
+    select: &[SampleTypeSelect],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Vec<(String, Profile)>, Error> {
+    let (data, content_hash) = read_payload_and_hash(
+        source,
+        reader,
+        opts.limits.max_input_bytes,
+        opts.limits.max_decompressed_bytes,
+    )?;
+    decode_protobuf_multi(source, &data, content_hash, select, opts, table)
+}
+
 /// Stream-parse a raw or gzipped pprof protobuf profile from `reader` with bounded memory.
 ///
 /// Gzipped streams are decompressed directly through [`flate2::read::MultiGzDecoder`] without
@@ -297,31 +351,57 @@ pub fn parse_reader<R: Read>(
         opts.limits.max_input_bytes,
         opts.limits.max_decompressed_bytes,
     )?;
-    decode_protobuf(source, &data, content_hash, opts, table)
+    let mut profiles = decode_protobuf_multi(
+        source,
+        &data,
+        content_hash,
+        std::slice::from_ref(&opts.pprof.sample_type),
+        opts,
+        table,
+    )?;
+    Ok(profiles.remove(0).1)
 }
 
-fn decode_protobuf(
+struct DecodedPprof<'a> {
+    sample_types: Vec<(u64, u64)>,
+    samples: Vec<RawSample>,
+    locations: HashMap<u64, RawLocation>,
+    functions: HashMap<u64, RawFunction>,
+    strings: Vec<&'a [u8]>,
+    default_sample_type: u64,
+}
+
+impl<'a> DecodedPprof<'a> {
+    fn string(&self, source: &str, idx: u64) -> Result<&'a str, Error> {
+        let s = usize::try_from(idx)
+            .ok()
+            .and_then(|i| self.strings.get(i))
+            .ok_or_else(|| {
+                Error::parse(source, None, format!("string index {idx} out of range"))
+            })?;
+        std::str::from_utf8(s).map_err(|_| Error::parse(source, None, "string is not UTF-8"))
+    }
+}
+
+fn decode_raw_profile<'a>(
     source: &str,
-    data: &[u8],
-    content_hash: u64,
-    opts: &ParseOptions,
-    table: &mut FrameTable,
-) -> Result<Profile, Error> {
+    data: &'a [u8],
+    limits: &Limits,
+) -> Result<DecodedPprof<'a>, Error> {
     if data.is_empty() {
         return Err(Error::parse(source, None, "profile has no sample_type"));
     }
-    let max_rep = opts.limits.max_stack_depth;
-
+    let max_rep = limits.max_stack_depth;
     let mut sample_types: Vec<(u64, u64)> = Vec::new();
     let mut samples: Vec<RawSample> = Vec::new();
     let mut locations: HashMap<u64, RawLocation> = HashMap::new();
     let mut functions: HashMap<u64, RawFunction> = HashMap::new();
-    let mut strings: Vec<&[u8]> = Vec::new();
+    let mut strings: Vec<&'a [u8]> = Vec::new();
     let mut default_sample_type: u64 = 0;
 
     // Every decoded element (sample, value, location id, line, function, string, type) counts
     // against one budget, checked before it is stored.
-    let max_elements = opts.limits.max_pprof_elements;
+    let max_elements = limits.max_pprof_elements;
     let mut elements: u64 = 0;
     let mut count = |n: u64| -> Result<(), Error> {
         elements = elements.saturating_add(n);
@@ -441,11 +521,11 @@ fn decode_protobuf(
             }
             (6, 2) => {
                 let s = r.bytes()?;
-                if s.len() > opts.limits.max_line_bytes {
+                if s.len() > limits.max_line_bytes {
                     return Err(Error::limit(
                         source,
                         "string_table entry bytes (--max-line-bytes)",
-                        opts.limits.max_line_bytes as u64,
+                        limits.max_line_bytes as u64,
                     ));
                 }
                 count(1)?;
@@ -462,32 +542,38 @@ fn decode_protobuf(
     if strings.first().is_some_and(|s| !s.is_empty()) {
         return Err(Error::parse(source, None, "string_table[0] must be empty"));
     }
-    let string = |idx: u64| -> Result<&str, Error> {
-        let s = usize::try_from(idx)
-            .ok()
-            .and_then(|i| strings.get(i))
-            .ok_or_else(|| {
-                Error::parse(source, None, format!("string index {idx} out of range"))
-            })?;
-        std::str::from_utf8(s).map_err(|_| Error::parse(source, None, "string is not UTF-8"))
-    };
     if sample_types.is_empty() {
         return Err(Error::parse(source, None, "profile has no sample_type"));
     }
-    let chosen = match &opts.pprof.sample_type {
+    Ok(DecodedPprof {
+        sample_types,
+        samples,
+        locations,
+        functions,
+        strings,
+        default_sample_type,
+    })
+}
+
+fn resolve_sample_type_index(
+    source: &str,
+    decoded: &DecodedPprof<'_>,
+    sel: &SampleTypeSelect,
+) -> Result<usize, Error> {
+    match sel {
         SampleTypeSelect::Index(i) => {
-            if *i >= sample_types.len() {
+            if *i >= decoded.sample_types.len() {
                 return Err(Error::Input(format!(
                     "{source}: sample type index {i} out of range ({} types)",
-                    sample_types.len()
+                    decoded.sample_types.len()
                 )));
             }
-            *i
+            Ok(*i)
         }
         SampleTypeSelect::Name(n) => {
             let mut found = None;
-            for (i, (ty, _)) in sample_types.iter().enumerate() {
-                if string(*ty)? == n {
+            for (i, &(ty, _)) in decoded.sample_types.iter().enumerate() {
+                if decoded.string(source, ty)? == n {
                     found = Some(i);
                 }
             }
@@ -496,46 +582,64 @@ fn decode_protobuf(
                     "{source}: no sample type named {}",
                     crate::report::sanitize(n)
                 ))
-            })?
+            })
         }
         SampleTypeSelect::Default => {
-            let mut idx = sample_types.len() - 1;
-            if default_sample_type != 0 {
-                let want = string(default_sample_type)?;
-                for (i, (ty, _)) in sample_types.iter().enumerate() {
-                    if string(*ty)? == want {
+            let mut idx = decoded.sample_types.len() - 1;
+            if decoded.default_sample_type != 0 {
+                let want = decoded.string(source, decoded.default_sample_type)?;
+                for (i, &(ty, _)) in decoded.sample_types.iter().enumerate() {
+                    if decoded.string(source, ty)? == want {
                         idx = i;
                     }
                 }
             }
-            idx
+            Ok(idx)
         }
-    };
-    for (t, u) in &sample_types {
-        string(*t)?;
-        string(*u)?;
     }
-    let (ty, unit) = sample_types[chosen];
-    let unit_key = format!("pprof {}/{}", string(ty)?, string(unit)?);
+}
+
+fn decode_protobuf_multi(
+    source: &str,
+    data: &[u8],
+    content_hash: u64,
+    select: &[SampleTypeSelect],
+    opts: &ParseOptions,
+    table: &mut FrameTable,
+) -> Result<Vec<(String, Profile)>, Error> {
+    let decoded = decode_raw_profile(source, data, &opts.limits)?;
+    for &(t, u) in &decoded.sample_types {
+        decoded.string(source, t)?;
+        decoded.string(source, u)?;
+    }
+    let chosen_indices: Vec<usize> = if select.is_empty() {
+        (0..decoded.sample_types.len()).collect()
+    } else {
+        let mut v = Vec::with_capacity(select.len());
+        for sel in select {
+            v.push(resolve_sample_type_index(source, &decoded, sel)?);
+        }
+        v
+    };
 
     let unknown = table.intern_normalized(source, UNKNOWN_FRAME)?;
     // Go names legitimately end in `.cold` or `.part.1` (package-qualified functions), so
     // compiler-suffix stripping is off for profiles whose functions come from `.go` files.
     let mut is_go = false;
-    for f in functions.values() {
-        if string(f.filename)?.ends_with(".go") {
+    for f in decoded.functions.values() {
+        if decoded.string(source, f.filename)?.ends_with(".go") {
             is_go = true;
         }
     }
     // Resolve each function to a frame id once.
     // Intern in id order so frame ids (and everything derived from them) are deterministic.
-    let mut func_ids: Vec<u64> = functions.keys().copied().collect();
+    let mut func_ids: Vec<u64> = decoded.functions.keys().copied().collect();
     func_ids.sort_unstable();
-    let mut func_frame: HashMap<u64, FrameId> = HashMap::with_capacity(functions.len());
+    let mut func_frame: HashMap<u64, FrameId> = HashMap::with_capacity(decoded.functions.len());
     for id in func_ids {
-        let f = &functions[&id];
-        let system_name = string(f.system_name)?;
-        let mut name = string(f.name)?;
+        let f = &decoded.functions[&id];
+        let system_name = decoded.string(source, f.system_name)?;
+        let mut name = decoded.string(source, f.name)?;
         if name.is_empty() {
             name = system_name;
         }
@@ -549,8 +653,9 @@ fn decode_protobuf(
         func_frame.insert(id, fid);
     }
     // Resolve each location to its frames, caller first.
-    let mut loc_frames: HashMap<u64, Vec<FrameId>> = HashMap::with_capacity(locations.len());
-    for (&id, loc) in &locations {
+    let mut loc_frames: HashMap<u64, Vec<FrameId>> =
+        HashMap::with_capacity(decoded.locations.len());
+    for (&id, loc) in &decoded.locations {
         let mut frames = Vec::with_capacity(loc.lines.len().max(1));
         for func in loc.lines.iter().rev() {
             let f = func_frame.get(func).ok_or_else(|| {
@@ -568,17 +673,36 @@ fn decode_protobuf(
         loc_frames.insert(id, frames);
     }
 
-    let mut profile = Profile::new_with_hash(source, Format::Pprof, unit_key, content_hash);
+    // Build one Profile per chosen sample type with unique labels.
+    let mut used_labels: HashSet<String> = HashSet::new();
+    let mut out: Vec<(String, usize, Profile)> = Vec::with_capacity(chosen_indices.len());
+    for &idx in &chosen_indices {
+        let (ty, unit) = decoded.sample_types[idx];
+        let ty_s = decoded.string(source, ty)?;
+        let unit_s = decoded.string(source, unit)?;
+        let unit_key = format!("pprof {ty_s}/{unit_s}");
+        let mut label = ty_s.to_string();
+        if label.is_empty() || !used_labels.insert(label.clone()) {
+            label = format!("{ty_s}/{unit_s}");
+            if !used_labels.insert(label.clone()) {
+                label = format!("{ty_s}#{idx}");
+                used_labels.insert(label.clone());
+            }
+        }
+        let profile = Profile::new_with_hash(source, Format::Pprof, unit_key, content_hash);
+        out.push((label, idx, profile));
+    }
+
     let mut stack: Vec<FrameId> = Vec::new();
-    for (n, s) in samples.iter().enumerate() {
-        if s.values.len() != sample_types.len() {
+    for (n, s) in decoded.samples.iter().enumerate() {
+        if s.values.len() != decoded.sample_types.len() {
             return Err(Error::parse(
                 source,
                 None,
                 format!(
                     "sample {n} has {} values for {} sample types",
                     s.values.len(),
-                    sample_types.len()
+                    decoded.sample_types.len()
                 ),
             ));
         }
@@ -588,14 +712,6 @@ fn decode_protobuf(
                 None,
                 format!("sample {n} has a negative value"),
             ));
-        }
-        let v = signed(s.values[chosen]);
-        if v as u64 > 1 << 53 {
-            return Err(Error::parse(source, None, "sample value exceeds 2^53"));
-        }
-        let w = v as f64;
-        if w > crate::limits::MAX_EXACT_WEIGHT {
-            return Err(Error::parse(source, None, "sample value exceeds 2^53"));
         }
         stack.clear();
         for loc in s.locations.iter().rev() {
@@ -618,7 +734,17 @@ fn decode_protobuf(
         if stack.is_empty() {
             stack.push(unknown);
         }
-        profile.add(&stack, w, Some(unknown), None)?;
+        for (_, idx, profile) in &mut out {
+            let v = signed(s.values[*idx]);
+            if v as u64 > 1 << 53 {
+                return Err(Error::parse(source, None, "sample value exceeds 2^53"));
+            }
+            let w = v as f64;
+            if w > crate::limits::MAX_EXACT_WEIGHT {
+                return Err(Error::parse(source, None, "sample value exceeds 2^53"));
+            }
+            profile.add(&stack, w, Some(unknown), None)?;
+        }
     }
-    Ok(profile)
+    Ok(out.into_iter().map(|(label, _, p)| (label, p)).collect())
 }

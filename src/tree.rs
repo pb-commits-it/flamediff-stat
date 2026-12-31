@@ -140,4 +140,18 @@ impl CallTree {
         }
         out
     }
+
+    /// Nodes in post-order (children before parents), iteratively.
+    pub fn postorder(&self) -> Vec<NodeId> {
+        let mut out = Vec::with_capacity(self.len());
+        let mut stack = vec![0];
+        while let Some(n) = stack.pop() {
+            out.push(n);
+            for &c in &self.children[n as usize] {
+                stack.push(c);
+            }
+        }
+        out.reverse();
+        out
+    }
 }
