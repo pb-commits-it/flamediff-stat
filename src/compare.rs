@@ -23,7 +23,8 @@ use crate::limits::Limits;
 use crate::profile::FrameTable;
 use crate::profile::{Profile, ProfileMeta, fnv1a64};
 use crate::stats::mwu::{ExactCache, mann_whitney, min_attainable_p};
-use crate::stats::{self, Fdr, Rng};
+use crate::stats::stability::{StabilityDiag, analyze_stability, loo_eval_count};
+use crate::stats::{self, CiMethod, Fdr, FdrDiagnostics, Rng};
 use crate::tree::{CallTree, NodeId};
 
 /// What one observation measures.
@@ -60,6 +61,10 @@ pub struct CompareOptions {
     pub bootstrap: u32,
     /// Bootstrap CI level.
     pub ci_level: f64,
+    /// Bootstrap CI endpoint method (`Percentile` or `Bca`).
+    pub ci_method: CiMethod,
+    /// Demote flagged paths whose verdict depends on a single influential run.
+    pub require_stable: bool,
     /// Seed for the bootstrap.
     pub seed: u64,
     /// Observation metric.
@@ -79,6 +84,8 @@ impl Default for CompareOptions {
             max_ci_width: None,
             bootstrap: 2000,
             ci_level: 0.95,
+            ci_method: CiMethod::Percentile,
+            require_stable: false,
             seed: 0,
             metric: Metric::Absolute,
             fdr: Fdr::Bh,
@@ -143,6 +150,16 @@ pub struct PathStat {
     pub base_self_mean: f64,
     /// Mean self weight over candidate runs.
     pub cand_self_mean: f64,
+    /// Cliff's delta rank effect size in `[-1, 1]` (NaN when not tested).
+    pub cliffs_delta: f64,
+    /// Effective bootstrap CI method used for this path.
+    pub ci_method_effective: CiMethod,
+    /// True when BCa fell back to `a = 0` or percentile endpoints.
+    pub bca_acceleration_fallback: bool,
+    /// Leave-one-out stability and bimodality diagnostics.
+    pub stability: StabilityDiag,
+    /// True when `--require-stable` demoted this path from flagged to unchanged.
+    pub demoted_unstable: bool,
 }
 
 /// Result of [`compare`].
@@ -174,6 +191,10 @@ pub struct Comparison {
     pub inputs: Vec<ProfileMeta>,
     /// Denominator for `min_delta` and reported percentages (baseline mean total, or 1 for share).
     pub scale: f64,
+    /// Summary diagnostics for the multiple-testing family.
+    pub fdr_diag: FdrDiagnostics,
+    /// Number of flagged paths demoted to unchanged by `--require-stable`.
+    pub demoted_unstable: usize,
 }
 
 impl Comparison {
@@ -349,12 +370,26 @@ pub fn compare(
             origin: false,
             base_self_mean,
             cand_self_mean,
+            cliffs_delta: f64::NAN,
+            ci_method_effective: opts.ci_method,
+            bca_acceleration_fallback: false,
+            stability: StabilityDiag::default(),
+            demoted_unstable: false,
         });
     }
 
-    let work = u64::from(opts.bootstrap)
-        .saturating_mul(tested_nodes.len() as u64)
-        .saturating_mul((nb * nc + nb + nc) as u64);
+    let boot_per_path = u64::from(opts.bootstrap).saturating_mul((nb * nc + nb + nc) as u64);
+    let jack_per_path = if opts.ci_method == CiMethod::Bca && nb + nc <= 120 && nb >= 2 && nc >= 2 {
+        ((nb + nc) as u64).saturating_mul((nb * nc) as u64)
+    } else {
+        0
+    };
+    let loo_per_path = (loo_eval_count(nb, nc) as u64).saturating_mul((nb * nc) as u64);
+    let work = (tested_nodes.len() as u64).saturating_mul(
+        boot_per_path
+            .saturating_add(jack_per_path)
+            .saturating_add(loo_per_path),
+    );
     if work > opts.limits.max_bootstrap_work {
         return Err(Error::limit(
             "compare",
@@ -381,16 +416,31 @@ pub fn compare(
             fnv1a64(&bytes)
         };
         let mut rng = Rng::new(opts.seed ^ path_hash);
-        let ci = stats::bootstrap_hl_ci(&bv, &cv, opts.bootstrap, opts.ci_level, &mut rng);
+        let (ci, ci_method_effective, bca_acceleration_fallback) = match opts.ci_method {
+            CiMethod::Percentile => (
+                stats::bootstrap_hl_ci(&bv, &cv, opts.bootstrap, opts.ci_level, &mut rng),
+                CiMethod::Percentile,
+                false,
+            ),
+            CiMethod::Bca => {
+                let bca =
+                    stats::bootstrap_hl_bca_ci(&bv, &cv, opts.bootstrap, opts.ci_level, &mut rng);
+                (bca.ci, bca.method_effective, bca.acceleration_fallback)
+            }
+        };
         let s = &mut stats_v[node as usize];
         s.p = m.p;
         s.exact = m.exact;
         s.hl = stats::hodges_lehmann(&bv, &cv);
         s.ci = ci;
+        s.ci_method_effective = ci_method_effective;
+        s.bca_acceleration_fallback = bca_acceleration_fallback;
+        s.cliffs_delta = stats::cliffs_delta_from_u(m.u, nb, nc);
         s.verdict = Verdict::Unchanged;
         pvals.push(m.p);
     }
     let qvals = stats::adjust(&pvals, opts.fdr);
+    let fdr_diag = stats::fdr_diagnostics(&pvals, &qvals, opts.alpha);
     let min_delta = opts.min_delta * scale;
     for (i, &node) in tested_nodes.iter().enumerate() {
         let s = &mut stats_v[node as usize];
@@ -409,24 +459,32 @@ pub fn compare(
             s.verdict = Verdict::Improvement;
         }
     }
+    recompute_origins(&tree, &mut stats_v);
+
+    // Compute LOO stability and bimodality diagnostics on every tested path, then apply
+    // `--require-stable` demotion and recompute origins if requested.
+    let mut demoted_unstable = 0usize;
     for &node in &tested_nodes {
-        let v = stats_v[node as usize].verdict;
-        if !matches!(v, Verdict::Regression | Verdict::Improvement) {
-            continue;
+        for (r, x) in bv.iter_mut().enumerate() {
+            *x = value(node, r);
         }
-        // Net change of all flagged callees (offsetting ones included), in this path's direction.
-        let explained: f64 = tree.children[node as usize]
-            .iter()
-            .filter(|&&c| {
-                matches!(
-                    stats_v[c as usize].verdict,
-                    Verdict::Regression | Verdict::Improvement
-                )
-            })
-            .map(|&c| stats_v[c as usize].delta_mean)
-            .sum();
-        let own = stats_v[node as usize].delta_mean;
-        stats_v[node as usize].origin = explained * own.signum() < 0.5 * own.abs();
+        for (r, x) in cv.iter_mut().enumerate() {
+            *x = value(node, nb + r);
+        }
+        let s = &mut stats_v[node as usize];
+        let diag = analyze_stability(&bv, &cv, s.hl, min_delta, s.verdict);
+        s.stability = diag;
+        if opts.require_stable
+            && matches!(s.verdict, Verdict::Regression | Verdict::Improvement)
+            && s.stability.outlier_driven
+        {
+            s.verdict = Verdict::Unchanged;
+            s.demoted_unstable = true;
+            demoted_unstable += 1;
+        }
+    }
+    if demoted_unstable > 0 {
+        recompute_origins(&tree, &mut stats_v);
     }
 
     let tested = tested_nodes.len();
@@ -447,6 +505,24 @@ pub fn compare(
                 nb.min(nc)
             ));
         }
+        if opts.ci_method == CiMethod::Bca && nb + nc > 120 {
+            warnings.push(format!(
+                "BCa acceleration fallback: with {nb} vs {nc} runs (N > 120), jackknife acceleration a is set to 0 (bias-corrected bootstrap)"
+            ));
+        }
+    }
+    let bimodal_origins = stats_v
+        .iter()
+        .filter(|s| {
+            s.origin
+                && matches!(s.verdict, Verdict::Regression | Verdict::Improvement)
+                && s.stability.is_bimodal_heuristic()
+        })
+        .count();
+    if bimodal_origins > 0 {
+        warnings.push(format!(
+            "bimodality heuristic: {bimodal_origins} flagged origin(s) exceed Sarle's b > 5/9 (heuristic; skewed unimodal distributions can also trigger)"
+        ));
     }
     if opts.metric == Metric::Share {
         warnings.push(
@@ -469,5 +545,35 @@ pub fn compare(
         unit,
         inputs: runs.iter().map(|p| p.meta.clone()).collect(),
         scale,
+        fdr_diag,
+        demoted_unstable,
     })
+}
+
+/// Recompute the `origin` flag for every node in `stats_v` from current verdicts.
+/// Must be called after any step that changes verdicts (initial gates, stability demotion, or
+/// cross-metric FDR re-evaluation).
+pub(crate) fn recompute_origins(tree: &CallTree, stats_v: &mut [PathStat]) {
+    for s in stats_v.iter_mut() {
+        s.origin = false;
+    }
+    for node in 0..stats_v.len() {
+        let v = stats_v[node].verdict;
+        if !matches!(v, Verdict::Regression | Verdict::Improvement) {
+            continue;
+        }
+        // Net change of all flagged callees (offsetting ones included), in this path's direction.
+        let explained: f64 = tree.children[node]
+            .iter()
+            .filter(|&&c| {
+                matches!(
+                    stats_v[c as usize].verdict,
+                    Verdict::Regression | Verdict::Improvement
+                )
+            })
+            .map(|&c| stats_v[c as usize].delta_mean)
+            .sum();
+        let own = stats_v[node].delta_mean;
+        stats_v[node].origin = explained * own.signum() < 0.5 * own.abs();
+    }
 }

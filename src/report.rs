@@ -111,16 +111,24 @@ fn row(out: &mut String, cmp: &Comparison, s: &PathStat, table: &FrameTable) {
         "new".into()
     };
     let ci = format!("[{}, {}]", pct(s.ci.0 / cmp.scale), pct(s.ci.1 / cmp.scale));
+    let mut tags = String::new();
+    if s.stability.outlier_driven {
+        tags.push_str(" [unstable]");
+    }
+    if s.stability.is_bimodal_heuristic() {
+        tags.push_str(" [bimodal?]");
+    }
     let _ = writeln!(
         out,
-        "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}",
+        "  {:<8} {:>8} {:>9} {:>19} {:>8} {:>8}  {}{}",
         mark,
         pct(s.hl / cmp.scale),
         rel,
         ci,
         pval(s.p),
         pval(s.q),
-        path_label(cmp, s.node, table, 72)
+        path_label(cmp, s.node, table, 72),
+        tags
     );
 }
 
@@ -137,19 +145,25 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool)
         o.metric.name(),
         cmp.tested
     );
+    let ci_prefix = match o.ci_method {
+        crate::stats::CiMethod::Percentile => "",
+        crate::stats::CiMethod::Bca => "BCa ",
+    };
     let _ = writeln!(
         out,
-        "gates: Mann-Whitney U, {} q <= {}, Hodges-Lehmann shift >= {:.2}% of baseline total, its bootstrap {}% CI excludes 0{}",
+        "gates: Mann-Whitney U, {} q <= {}, Hodges-Lehmann shift >= {:.2}% of baseline total, its {}bootstrap {}% CI excludes 0{}{}",
         match o.fdr {
             crate::stats::Fdr::Bh => "BH",
             crate::stats::Fdr::By => "BY",
         },
         o.alpha,
         o.min_delta * 100.0,
+        ci_prefix,
         level(o.ci_level),
         o.max_ci_width
             .map(|w| format!(", CI width <= {:.2}%", w * 100.0))
-            .unwrap_or_default()
+            .unwrap_or_default(),
+        if o.require_stable { ", LOO stable" } else { "" }
     );
     let _ = writeln!(
         out,
@@ -163,7 +177,7 @@ pub fn render_table(cmp: &Comparison, table: &FrameTable, top: usize, all: bool)
         "",
         "change",
         "relative",
-        format!("{}% CI", level(o.ci_level)),
+        format!("{ci_prefix}{}% CI", level(o.ci_level)),
         "p",
         "q",
         "path (caller › frame)"

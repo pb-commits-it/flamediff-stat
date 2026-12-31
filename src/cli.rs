@@ -10,7 +10,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use flamediff_stat::normalize::NormalizeOptions;
 use flamediff_stat::parse::perf::{PerfOptions, PerfWeight};
 use flamediff_stat::parse::pprof::{PprofOptions, SampleTypeSelect};
-use flamediff_stat::stats::{Fdr, Rng};
+use flamediff_stat::stats::{CiMethod, Fdr, Rng};
 use flamediff_stat::{
     CompareOptions, Error, Format, FrameTable, Limits, Metric, ParseOptions, Profile, Verdict,
     compare, fold, parse_profile_reader, report, svg,
@@ -102,6 +102,12 @@ enum FdrArg {
     By,
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum CiMethodArg {
+    Percentile,
+    Bca,
+}
+
 /// Parse `0.5%` or `0.005`.
 fn fraction(s: &str) -> Result<f64, String> {
     let (num, scale) = match s.strip_suffix('%') {
@@ -146,6 +152,12 @@ struct StatsArgs {
     /// Bootstrap CI level.
     #[arg(long, default_value_t = 0.95, value_name = "LEVEL")]
     ci_level: f64,
+    /// Bootstrap CI method: percentile (default) or bca (bias-corrected and accelerated).
+    #[arg(long, value_enum, default_value = "percentile")]
+    ci_method: CiMethodArg,
+    /// Demote flagged paths whose verdict depends on a single influential run.
+    #[arg(long)]
+    require_stable: bool,
     /// Seed for bootstrap resampling (and A/A splits).
     #[arg(long, default_value_t = 0)]
     seed: u64,
@@ -175,6 +187,11 @@ impl StatsArgs {
             max_ci_width: self.max_ci_width,
             bootstrap: self.bootstrap,
             ci_level: self.ci_level,
+            ci_method: match self.ci_method {
+                CiMethodArg::Percentile => CiMethod::Percentile,
+                CiMethodArg::Bca => CiMethod::Bca,
+            },
+            require_stable: self.require_stable,
             seed: self.seed,
             metric: match self.metric {
                 MetricArg::Absolute => Metric::Absolute,
